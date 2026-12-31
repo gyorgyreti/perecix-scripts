@@ -1,18 +1,31 @@
 name: Notepad
 # Typing with the real keyboard into the new Notepad of Windows 11, which reads the keys late. The Windows of the Build
-# workflow has only the old one. On a machine that is thrown away; the test itself: crates/scripts-desk/src/typing.rs
+# workflow has only the old one. The test itself: crates/scripts-desk/src/typing.rs
+# Then pasting, by scripts in the real app: app/test/paste.py. All on a machine that is thrown away.
 on:
   push:
     branches: [main]
-    paths: ["crates/scripts-desk/**", "app/test/notepad.ps1", ".github/workflows/notepad.yml"]
+    paths: ["crates/scripts-desk/**", "app/test/notepad.ps1", "app/test/paste.py", ".github/workflows/notepad.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   notepad:
     runs-on: windows-11-arm
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - run: ./app/test/notepad.ps1
         shell: powershell
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - name: Pasting
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          (cd app && npm ci && npx vite build --logLevel error)
+          cargo build -p scripts-mcp -p perecix-scripts --features perecix-scripts/drive,tauri/custom-protocol
+          python app/test/paste.py target/debug/perecix-scripts.exe "$(python -c 'import sys; print(sys.executable)' | tr -d '\r')"

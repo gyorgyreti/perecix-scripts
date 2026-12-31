@@ -94,14 +94,15 @@ with step("Saving"):
 
 result(window=w.title)
 '@
-$sign = ($head -f "Sign in", '"ui:Perecix trial window", "password-window"') + @'
-from perecix import step, ui
+$sign = ($head -f "Sign in", '"ui:Perecix trial window", "password-window", "clipboard"') + @'
+from perecix import clipboard, step, ui
 
 with step("Signing in"):
     ui.window("Perecix trial window").button("Sign in").click()
     w = ui.password_window()
     w.field().type("made-up")
-    w.password().type("Not-a-real-1")
+    clipboard.set("Not-a-real-1")
+    w.password().paste()
     w.press("Enter")
     w.wait_closed()
 '@
