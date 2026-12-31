@@ -4,8 +4,8 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 
 const [folder, version, repo, notes] = process.argv.slice(2);
-const windows = `Perecix.Scripts_${version}_x64-setup.exe`;
-const there = readdirSync(folder).filter((f) => f !== 'latest.json').sort(), wanted = [windows, `${windows}.sig`].sort();
+const windows = `Perecix.Scripts_${version}_x64-setup.exe`, mac = 'Perecix.Scripts_universal.app.tar.gz', dmg = `Perecix.Scripts_${version}_universal.dmg`;
+const there = readdirSync(folder).filter((f) => f !== 'latest.json').sort(), wanted = [windows, `${windows}.sig`, mac, `${mac}.sig`, dmg].sort();
 if (wanted.join() !== there.join()) throw new Error(`files: ${there.join(', ')}\nwanted: ${wanted.join(', ')}`);
 
 const { pubkey } = JSON.parse(readFileSync(new URL('../../app/src-tauri/tauri.conf.json', import.meta.url), 'utf8')).plugins.updater;
@@ -25,5 +25,6 @@ function signed(name) {
 }
 
 const w = signed(windows), platforms = { 'windows-x86_64': w, 'windows-x86_64-nsis': w };
+for (const kind of ['aarch64', 'x86_64']) platforms[`darwin-${kind}`] = platforms[`darwin-${kind}-app`] = signed(mac);
 writeFileSync(`${folder}/latest.json`, JSON.stringify({ version, notes: readFileSync(notes, 'utf8').trim(), pub_date: new Date().toISOString(), platforms }, null, 2));
 console.log(`latest.json: ${version}, ${Object.keys(platforms).join(', ')}`);

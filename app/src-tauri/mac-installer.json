@@ -1,0 +1,6 @@
+{
+  "bundle": {
+    "externalBin": ["parts/uv", "parts/perecix-scripts-mcp"],
+    "resources": { "parts/uv-LICENSE.txt": "uv-LICENSE.txt" }
+  }
+}

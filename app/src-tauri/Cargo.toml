@@ -12,7 +12,7 @@ crate-type = ["rlib"]
 [features]
 # Only for tests (app/test/drive.py): the app obeys its standard input, keeps its data in PERECIX_SCRIPTS_DATA, and runs
 # without administrator rights.
-drive = ["perecix-tabs/pointer"]
+drive = ["perecix-tabs/pointer", "dep:block2", "dep:objc2-foundation", "dep:objc2-web-kit"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -33,12 +33,19 @@ url = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sys-locale = "0.3"
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "NSResponder", "NSWindow"] }
+block2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", default-features = false, optional = true, features = ["std", "NSData", "NSError"] }
+objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }

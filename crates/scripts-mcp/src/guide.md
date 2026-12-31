@@ -12,8 +12,8 @@ and plain. Write the names of the steps and the texts for the user in the user's
 # name = "Weekly report"
 # description = "Builds the report and puts it into the shared folder"
 # version = 1
-# systems = ["windows"]
-# uses = ["run:git", "net:api.example.com", "ui:Notepad", "safe:Report server"]
+# systems = ["windows", "macos"]
+# uses = ["run:git", "net:api.example.com", "ui:Report", "safe:Report server"]
 #
 # [[tool.perecix.programs]]
 # name = "Git"
@@ -35,8 +35,10 @@ result(summary=summary.text)
 
 ## The head
 
+- `systems`: where it runs: `windows`, `macos`, or both. Name only what it really works on: the app does not start it on the other.
+  In the script `sys.platform` tells them apart (`win32`, `darwin`).
 - `uses`: everything the script touches. What is not listed is refused while it runs.
-  `safe:<entry of Perecix Safe>`, `ui:<title of a window>`, `password-window` (Windows' own window for a password),
+  `safe:<entry of Perecix Safe>`, `ui:<title of a window>`, `password-window` (Windows' own window for a password; a Mac does not let other programs use its own),
   `run:<program>`, `net:<host>`, `script:<id of another script>`, `clipboard`.
 - `programs`: what has to be installed. Give the maker's own https address for the download.
 - `dependencies`: Python packages, by name and version. Use the standard library if it is enough.
@@ -58,12 +60,13 @@ result(summary=summary.text)
 
 - `run("program arguments", "one more argument", cwd=…, env=…, check=True)`: `.text`, `.lines()`, `.json()`, `.code`. There is no
   shell. Pass anything that comes from an input as an argument of its own, never inside the command.
-- `keep("npm run dev", cwd=…)`: a program that goes on until the run is stopped.
+- `keep("npm run dev", cwd=…)`: a program that goes on until the run is stopped. `launch("server", cwd=…, output="server.log")` starts
+  one that goes on after the script too, and gives back its process id. Both need `run:<program>`, by the name of its file.
 - `http("GET", url, json=…, headers=…, auth="<Safe entry>")`: `.status`, `.json`, `.text`. With `auth`, the password goes with the
   request, and the script never sees it.
 - `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()` waits for the one in which Windows asks for a password, also for that of a work or school account (a web page: its field may come later, so `w.password().wait(timeout=30)` first).
   Then `w.button("Save").click()`, `w.field("Name").type("…")`, `.paste()`, `.clear()`, `.wait()`, `.exists()`, `.text`,
-  `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")`, `w.wait_closed()`, `w.wait_connected()` for a remote desktop.
+  `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")` (on a Mac `"Cmd+S"`), `w.wait_closed()`, `w.wait_connected()` for a remote desktop (Windows only).
 - `.type("…")` reads the field back, and it is an error if the text is not in it. `check=False` is for a field that turns it into
   something else. A password can't be read back.
 - `safe.copy("<entry>", "password")` (or `"username"`, `"code"`) presses the copy button of Perecix Safe; then `.paste()`. A step

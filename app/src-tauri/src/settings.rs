@@ -4,9 +4,15 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// The hotkeys to choose from, the first is the default, the empty one is off.
+/// The hotkeys to choose from, the first is the default, the empty one is off. The same as in app/src/lib/format.ts.
+#[cfg(not(target_os = "macos"))]
 pub const STOP: [&str; 4] = ["ctrl+alt+esc", "ctrl+shift+f12", "win+alt+end", ""];
+#[cfg(not(target_os = "macos"))]
 pub const OPEN: [&str; 4] = ["win+alt+s", "win+shift+f9", "ctrl+shift+f8", ""];
+#[cfg(target_os = "macos")]
+pub const STOP: [&str; 4] = ["ctrl+alt+esc", "ctrl+shift+f12", "ctrl+cmd+esc", ""];
+#[cfg(target_os = "macos")]
+pub const OPEN: [&str; 4] = ["ctrl+alt+s", "ctrl+shift+f9", "ctrl+shift+f8", ""];
 
 /// An AI program that has asked to be let in.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

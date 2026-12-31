@@ -8,7 +8,7 @@
   import NavTitle from 'perecix-common/NavTitle.svelte';
   import { api, errText, on, type StartError, type UpdateInfo } from '../lib/api';
   import { data, startData } from '../lib/data.svelte';
-  import { when, whyNot } from '../lib/format';
+  import { systems, when, whyNot } from '../lib/format';
   import Icon, { type Name } from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
   import type { Key } from '../lib/i18n';
@@ -123,7 +123,7 @@
     {@const l = lineOf(s)}
     <div class="item" class:open={id === s.id}>
       <button class="main" aria-current={id === s.id} onclick={() => go(`script/${s.id}`)}>
-        <span class="sign"><Icon name={iconOf(s.meta)} /></span><span class="what"><b>{s.meta.name}</b><small class:warn={l.warn}>{l.text}</small></span>
+        <span class="sign"><Icon name={iconOf(s.meta)} /></span><span class="what"><b>{s.meta.name}</b><small class:warn={l.warn}>{l.text}</small></span><span class="on" class:elsewhere={!here(s.meta)}>{systems(s.meta.systems)}</span>
       </button>
       {#if s.standing === 'approved' && !s.error && !s.missing && here(s.meta) && !data.going.some((r) => r.script === s.id)}
         <button class="icon-btn" title={t('start')} aria-label="{t('start')}: {s.meta.name}" onclick={() => start(s)}><Icon name="play" /></button>
@@ -300,6 +300,15 @@
   }
   .main .warn {
     color: var(--warn-ink);
+  }
+  .on {
+    margin-left: auto;
+    flex: none;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .on.elsewhere {
+    opacity: 0.65;
   }
   .none {
     padding: 0 16px;

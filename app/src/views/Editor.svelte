@@ -8,7 +8,7 @@
   import Code from '../lib/Code.svelte';
   import { data } from '../lib/data.svelte';
   import Field from '../lib/Field.svelte';
-  import { keys, SYSTEM, whyNot } from '../lib/format';
+  import { keys, scriptKeys, SYSTEM, whyNot } from '../lib/format';
   import { addProgram, setPackages, setSystems } from '../lib/head';
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
@@ -93,7 +93,7 @@
 
   const meta = $derived(looked?.meta), steps = $derived(flat(looked?.flow.steps ?? []));
   const prefs = (patch: Partial<Prefs>) => api.prefs(id, { ...s!.prefs, ...patch }).then(async () => (s = await api.script(id)));
-  const HOTKEYS = [...Array.from({ length: 9 }, (_, i) => `win+alt+${i + 1}`), ...Array.from({ length: 7 }, (_, i) => `ctrl+shift+f${i + 1}`)];
+  const HOTKEYS = scriptKeys();
   const usedKeys = $derived(data.scripts.filter((o) => o.id !== id && o.prefs.hotkey).map((o) => o.prefs.hotkey));
 
   // The form beside the schema.
@@ -121,7 +121,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.ctrlKey && e.key === 's' && (e.preventDefault(), dirty && !busy && save())} />
+<svelte:window onkeydown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), dirty && !busy && save())} />
 
 {#if s}
   <Back text={t('back')} onclick={() => go(`script/${id}`)} />

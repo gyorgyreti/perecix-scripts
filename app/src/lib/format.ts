@@ -28,13 +28,22 @@ export const systems = (list: string[]) => list.map((s) => SYSTEM[s] ?? s).join(
 
 export const who = (by: string) => (by === 'you' ? t('you') : by === 'hotkey' ? t('byHotkey') : by);
 
-export const keys = (combo: string) => combo.split('+').map((p) => p[0].toUpperCase() + p.slice(1)).join('+');
+// The hotkeys to choose from, the first is the default. The same ones as in app/src-tauri/src/settings.rs.
+const mac = () => app.info.platform === 'macos';
+export const stopKeys = () => (mac() ? ['ctrl+alt+esc', 'ctrl+shift+f12', 'ctrl+cmd+esc'] : ['ctrl+alt+esc', 'ctrl+shift+f12', 'win+alt+end']);
+export const openKeys = () => (mac() ? ['ctrl+alt+s', 'ctrl+shift+f9', 'ctrl+shift+f8'] : ['win+alt+s', 'win+shift+f9', 'ctrl+shift+f8']);
+/** For the scripts. */
+export const scriptKeys = () => [...Array.from({ length: 9 }, (_, i) => `${mac() ? 'ctrl' : 'win'}+alt+${i + 1}`), ...Array.from({ length: 7 }, (_, i) => `ctrl+shift+f${i + 1}`)];
+
+const SIGNS: Record<string, string> = { ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘', win: '⌘' };
+/** `Ctrl+Alt+S`, on a Mac `⌃⌥S`. */
+export const keys = (combo: string) => combo.split('+').map((p) => (mac() && SIGNS[p]) || p[0].toUpperCase() + p.slice(1)).join(mac() ? '' : '+');
 
 const EVENTS: Record<string, Key> = {
   started: 'evStarted', next: 'evNext', retry: 'evRetry', 'turn-ai': 'evTurnAi', 'turn-you': 'evTurnYou', 'to-ai': 'evToAi', 'to-you': 'evToYou', 'ai-late': 'evAiLate', taken: 'evTaken', answered: 'evAnswered',
   again: 'evAgain', 'given-up': 'evGivenUp', 'step-done': 'evStepDone', 'step-failed': 'evStepFailed', 'step-skipped': 'evStepSkipped', done: 'evDone', failed: 'evFailed', stopped: 'evStopped', 'mouse-taken': 'evMouseTaken',
 };
-const HOLDS: Record<string, Key> = { safe: 'evHoldSafe', mouse: 'evHoldMouse', locked: 'evHoldLocked' };
+const HOLDS: Record<string, Key> = { safe: 'evHoldSafe', mouse: 'evHoldMouse', locked: 'evHoldLocked', accessibility: 'evHoldTrust' };
 const PEOPLE = ['started', 'answered', 'again', 'given-up'];
 
 export function line(l: Line): string {

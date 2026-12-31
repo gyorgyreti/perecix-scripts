@@ -165,12 +165,61 @@ fn call(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<Value
     }
 }
 
-#[cfg(not(windows))]
-pub fn listen(_: AppHandle) {}
+/// One question and its answer.
+async fn serve(app: AppHandle, one: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin) {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    let mut both = BufReader::new(one);
+    let mut line = String::new();
+    // Longer than this is not a call, and one that says nothing does not hold a place.
+    let read = tokio::time::timeout(Duration::from_secs(10), (&mut both).take(1_000_000).read_line(&mut line)).await;
+    if !matches!(read, Ok(Ok(n)) if n > 0) {
+        return;
+    }
+    let done = tauri::async_runtime::spawn_blocking(move || {
+        let m: Value = serde_json::from_str(&line).map_err(|_| "not a call".to_string())?;
+        call(&app, m["client"].as_str().unwrap_or_default(), m["tool"].as_str().unwrap_or_default(), &m["args"])
+    })
+    .await;
+    let out = match done {
+        Ok(Ok(v)) => json!({ "value": v }),
+        Ok(Err(e)) => json!({ "error": e }),
+        Err(_) => json!({ "error": "Perecix Scripts had an error." }),
+    };
+    let one = both.get_mut();
+    let _ = one.write_all(format!("{out}\n").as_bytes()).await;
+    let _ = one.flush().await;
+    // It is read before the line is closed.
+    let _ = tokio::time::timeout(Duration::from_secs(5), one.read_u8()).await;
+}
+
+#[cfg(unix)]
+pub fn listen(app: AppHandle) {
+    use std::os::unix::fs::PermissionsExt;
+
+    #[cfg(feature = "drive")]
+    let name = std::env::var("PERECIX_SCRIPTS_PIPE").unwrap_or_else(|_| std::env::temp_dir().join(format!("perecix-scripts-trial-{}.sock", std::process::id())).to_string_lossy().into_owned());
+    #[cfg(not(feature = "drive"))]
+    let name = scripts_mcp::pipe::name();
+
+    tauri::async_runtime::spawn(async move {
+        // The app runs in one copy, so what is there was left by one that could not tidy up.
+        let _ = std::fs::remove_file(&name);
+        let Ok(door) = tokio::net::UnixListener::bind(&name) else { return };
+        // Its folder is the user's own already.
+        let _ = std::fs::set_permissions(&name, std::fs::Permissions::from_mode(0o600));
+        loop {
+            match door.accept().await {
+                Ok((one, _)) => {
+                    tauri::async_runtime::spawn(serve(app.clone(), one));
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
+            }
+        }
+    });
+}
 
 #[cfg(windows)]
 pub fn listen(app: AppHandle) {
-    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
     use tokio::net::windows::named_pipe::{NamedPipeServer, PipeMode, ServerOptions};
 
     #[cfg(feature = "drive")]
@@ -194,31 +243,7 @@ pub fn listen(app: AppHandle) {
                 tokio::time::sleep(Duration::from_millis(200)).await;
             }
             let Ok(next) = make(false) else { return };
-            let (one, app) = (std::mem::replace(&mut pipe, next), app.clone());
-            tauri::async_runtime::spawn(async move {
-                let mut both = BufReader::new(one);
-                let mut line = String::new();
-                // Longer than this is not a call, and one that says nothing does not hold a place.
-                let read = tokio::time::timeout(Duration::from_secs(10), (&mut both).take(1_000_000).read_line(&mut line)).await;
-                if !matches!(read, Ok(Ok(n)) if n > 0) {
-                    return;
-                }
-                let done = tauri::async_runtime::spawn_blocking(move || {
-                    let m: Value = serde_json::from_str(&line).map_err(|_| "not a call".to_string())?;
-                    call(&app, m["client"].as_str().unwrap_or_default(), m["tool"].as_str().unwrap_or_default(), &m["args"])
-                })
-                .await;
-                let out = match done {
-                    Ok(Ok(v)) => json!({ "value": v }),
-                    Ok(Err(e)) => json!({ "error": e }),
-                    Err(_) => json!({ "error": "Perecix Scripts had an error." }),
-                };
-                let one = both.get_mut();
-                let _ = one.write_all(format!("{out}\n").as_bytes()).await;
-                let _ = one.flush().await;
-                // It is read before the pipe is closed.
-                let _ = tokio::time::timeout(Duration::from_secs(5), one.read_u8()).await;
-            });
+            tauri::async_runtime::spawn(serve(app.clone(), std::mem::replace(&mut pipe, next)));
         }
     });
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import signal
 import sys
 import threading
 from typing import Any
@@ -68,6 +69,9 @@ class Link:
                 waiting[0].set()
         # The app is gone: nothing should go on without it.
         self._gone = True
+        if os.name != "nt" and os.getpgrp() == os.getpid():
+            # With what it has started. (On Windows the job of the app sees to that.)
+            os.killpg(0, signal.SIGKILL)
         os._exit(3)
 
     def tell(self, kind: str, /, **data: Any) -> None:

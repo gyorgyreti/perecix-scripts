@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- What a script starts belongs to the app for the system: without these texts such a program is ended, not asked about. -->
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>A script you have started runs a program that uses Bluetooth.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>A script you have started runs a program that talks to other devices of your network.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>A script you have started wants to control another program.</string>
+</dict>
+</plist>

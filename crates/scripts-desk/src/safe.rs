@@ -4,12 +4,10 @@
 use std::time::{Duration, Instant};
 
 use scripts_core::engine::ActError;
-use windows::Win32::UI::Accessibility::{UIA_ButtonControlTypeId, UIA_ListItemControlTypeId, UIA_TextControlTypeId};
 
-use crate::uia::{Thing, Uia};
+use crate::uia::{Thing, Uia, BUTTON, ROW, TEXT};
 use crate::{clip, win};
 
-const PROGRAM: &str = "george-safe";
 const TITLE: &str = "Perecix Safe";
 
 /// Hungarian and English, as the Safe writes them.
@@ -19,7 +17,11 @@ const COPY: [&str; 2] = ["Másolás", "Copy"];
 const LABELS: [(&str, [&str; 2]); 3] = [("username", ["Felhasználónév", "Username"]), ("password", ["Jelszó", "Password"]), ("code", ["2FA-kód", "2FA code"])];
 
 pub fn is_safe(w: win::Win) -> bool {
-    w.program().eq_ignore_ascii_case(PROGRAM)
+    #[cfg(windows)]
+    return w.program().eq_ignore_ascii_case("george-safe");
+    // Also the one of the trials.
+    #[cfg(target_os = "macos")]
+    w.bundle().starts_with("hu.gyorgyreti.georgesafe")
 }
 
 /// Its big window. The tab and the panel have no such title.
@@ -28,12 +30,12 @@ pub fn window() -> Option<win::Win> {
 }
 
 pub fn unlocked(things: &[Thing]) -> bool {
-    !things.iter().any(|t| t.password) && things.iter().any(|t| t.kind == UIA_ButtonControlTypeId && PASSWORDS.iter().any(|p| t.name.starts_with(p)))
+    !things.iter().any(|t| t.password) && things.iter().any(|t| t.kind == BUTTON && PASSWORDS.iter().any(|p| t.name.starts_with(p)))
 }
 
 /// Where the page of the open entry begins: under its name it says when it was changed.
 fn page(things: &[Thing]) -> Option<usize> {
-    let last = things.iter().rposition(|t| t.kind == UIA_ListItemControlTypeId)?;
+    let last = things.iter().rposition(|t| t.kind == ROW)?;
     things[last..].iter().position(|t| t.name.starts_with("Módosítva") || t.name.starts_with("Changed")).map(|i| i + last)
 }
 
@@ -41,10 +43,12 @@ fn page(things: &[Thing]) -> Option<usize> {
 fn button<'a>(things: &'a [Thing], field: &str) -> Option<&'a Thing> {
     let labels = LABELS.iter().find(|l| l.0 == field)?.1;
     let t = &things[page(things)?..];
-    let is_button = |t: &Thing| t.kind == UIA_ButtonControlTypeId;
+    let is_button = |t: &Thing| t.kind == BUTTON;
     // A label comes after the buttons of the one before it. A value with the same text does not.
     let label = (1..t.len()).find(|i| is_button(&t[i - 1]) && !is_button(&t[*i]) && labels.contains(&t[*i].name.as_str()))?;
-    let buttons = t.get(label + 2..)?;
+    // Its value may be in more than one piece.
+    let first = (label + 2..t.len().min(label + 8)).find(|i| is_button(&t[*i]))?;
+    let buttons = &t[first..];
     buttons.iter().take_while(|t| is_button(t)).find(|t| COPY.contains(&t.name.as_str()))
 }
 
@@ -52,12 +56,12 @@ fn button<'a>(things: &'a [Thing], field: &str) -> Option<&'a Thing> {
 /// the name ends can't be seen, only on the page of the entry.
 fn rows<'a>(things: &'a [Thing], entry: &str) -> Vec<&'a Thing> {
     let may = |name: &str| name.split_once(' ').and_then(|n| n.1.trim_start().strip_prefix(entry)).is_some_and(|r| r.is_empty() || r.starts_with(char::is_whitespace));
-    things.iter().filter(|t| t.kind == UIA_ListItemControlTypeId && may(&t.name)).collect()
+    things.iter().filter(|t| t.kind == ROW && may(&t.name)).collect()
 }
 
 /// The name of the entry whose page is open.
 fn open_entry(things: &[Thing]) -> Option<&str> {
-    things[..page(things)?].iter().rev().find(|t| t.kind == UIA_TextControlTypeId && !t.name.is_empty()).map(|t| t.name.as_str())
+    things[..page(things)?].iter().rev().find(|t| t.kind == TEXT && !t.name.is_empty()).map(|t| t.name.as_str())
 }
 
 fn until(stopped: &dyn Fn() -> bool, secs: u64, f: &mut dyn FnMut() -> bool) -> Result<bool, ActError> {
@@ -82,7 +86,7 @@ pub fn press(uia: &Uia, entry: &str, field: &str, wait: impl FnOnce(&mut dyn FnM
         return Err(ActError::new(format!("from the Safe username, password or code can be copied, not {field}")));
     }
     let read = || window().and_then(|w| uia.things(w).ok()).unwrap_or_default();
-    let list = |t: &Thing| t.kind == UIA_ButtonControlTypeId && PASSWORDS.iter().any(|p| t.name.starts_with(p));
+    let list = |t: &Thing| t.kind == BUTTON && PASSWORDS.iter().any(|p| t.name.starts_with(p));
     // The page needs a moment to appear.
     until(stopped, 8, &mut || read().iter().any(|t| t.password || list(t)))?;
     if !unlocked(&read()) {

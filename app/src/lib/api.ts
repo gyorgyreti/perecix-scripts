@@ -265,6 +265,9 @@ export const api = {
   openEditor: (id: string) => invoke<void>('open_editor', { id }),
   openLink: (url: string) => invoke<void>('open_link', { url }),
   showSafe: () => invoke<void>('show_safe'),
+  /** Whether it may use other programs: only a Mac asks the user about that. */
+  trusted: () => invoke<boolean>('get_trusted'),
+  askForTrust: () => invoke<void>('ask_for_trust'),
   openMain: (route: string) => invoke<void>('open_main', { route }),
   updateCheck: () => invoke<UpdateInfo | null>('update_check'),
   updatePending: () => invoke<UpdateInfo | null>('update_pending'),

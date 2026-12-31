@@ -12,7 +12,7 @@ const head = (name: string, uses: string[], more = '') => `# /// script
 # name = ${JSON.stringify(name)}
 # description = ""
 # version = 1
-# systems = ["windows"]
+# systems = ["${app.info.platform}"]
 # uses = [${uses.map((u) => JSON.stringify(u)).join(', ')}]
 ${more}# ///
 

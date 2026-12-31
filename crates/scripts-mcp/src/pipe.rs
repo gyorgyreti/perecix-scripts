@@ -5,6 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use serde_json::{json, Value};
 
 /// Reading and writing, but not making another end of the same pipe (FILE_CREATE_PIPE_INSTANCE).
+#[cfg(windows)]
 pub const RIGHTS: u32 = 0x0012_019B;
 
 /// Each signed-in user has their own app.
@@ -34,7 +35,17 @@ fn open(name: &str) -> std::io::Result<std::fs::File> {
     }
 }
 
-#[cfg(windows)]
+/// The socket is in the app's own folder, which only the user can open.
+#[cfg(unix)]
+pub fn name() -> String {
+    std::env::home_dir().unwrap_or_default().join("Library/Application Support/Perecix Scripts/ai.sock").to_string_lossy().into_owned()
+}
+
+#[cfg(unix)]
+fn open(name: &str) -> std::io::Result<std::os::unix::net::UnixStream> {
+    std::os::unix::net::UnixStream::connect(name)
+}
+
 pub fn call(name: &str, client: &str, tool: &str, args: &Value) -> Result<Value, String> {
     let mut f = open(name).map_err(|_| "Perecix Scripts is not running. Ask the user to start it.".to_string())?;
     let gone = |_| "Perecix Scripts did not answer.".to_string();
@@ -46,14 +57,4 @@ pub fn call(name: &str, client: &str, tool: &str, args: &Value) -> Result<Value,
         Some(e) => Err(e.into()),
         None => Ok(v["value"].clone()),
     }
-}
-
-#[cfg(not(windows))]
-pub fn name() -> String {
-    String::new()
-}
-#[cfg(not(windows))]
-pub fn call(_: &str, _: &str, _: &str, _: &Value) -> Result<Value, String> {
-    let _ = (BufReader::new(std::io::empty()).lines(), std::io::sink().flush(), json!(0));
-    Err("Perecix Scripts is only for Windows yet.".into())
 }

@@ -6,7 +6,7 @@ python app/test/sync.py target/debug/perecix-scripts.exe <python 3.13> [folder f
 import base64, hashlib, json, pathlib, tempfile, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from drive import HERE_NAME, App, script
+from drive import App, script
 
 SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 MAIL = "minta@example.com"
@@ -98,7 +98,7 @@ def check(name):
 
 
 def one(name, body="1"):
-    return script(name, "Kitalált próbascript.", f"from perecix import result\n\nresult(n={body})\n", systems=f'"{HERE_NAME}"')
+    return script(name, "Kitalált próbascript.", f"from perecix import result\n\nresult(n={body})\n")
 
 
 def follow(app, folder):

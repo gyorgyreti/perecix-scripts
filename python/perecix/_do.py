@@ -64,13 +64,23 @@ def _decode(b: bytes) -> str:
         return b.decode(locale.getpreferredencoding(False), "replace")
 
 
+def _split(command: str) -> list[str]:
+    # A path of Windows is full of what is an escape elsewhere.
+    return [p.strip('"') for p in shlex.split(command, posix=False)] if os.name == "nt" else shlex.split(command)
+
+
+def _name(program: str) -> str:
+    """`git` of `C:\\Git\\git.exe`; elsewhere the whole name of the file, as in `python3.13`."""
+    return (Path(program).stem if os.name == "nt" else Path(program).name).lower()
+
+
 def _command(command: str | list[str], args: tuple[Any, ...]) -> list[str]:
-    parts = [str(c) for c in command] if isinstance(command, (list, tuple)) else [p.strip('"') for p in shlex.split(command, posix=False)]
+    parts = [str(c) for c in command] if isinstance(command, (list, tuple)) else _split(command)
     if not parts:
         raise ScriptError("there is no command to run")
-    name = Path(parts[0]).stem.lower()
-    allowed = [u[4:].lower() for u in uses if u.startswith("run:")]
-    if "*" not in allowed and name not in [Path(a).stem for a in allowed]:
+    name = _name(parts[0])
+    allowed = [u[4:] for u in uses if u.startswith("run:")]
+    if "*" not in allowed and name not in [_name(a) for a in allowed]:
         raise NotAllowed(f'"run:{name}" is not in the script\'s uses')
     found = shutil.which(parts[0])
     if not found:
@@ -110,7 +120,7 @@ def run(command: str | list[str], *args: Any, cwd: str | None = None, env: dict[
     result = Output(p.returncode, _decode(b"".join(out)))
     if check and p.returncode:
         last = result.lines()[-1:] or [""]
-        raise ScriptError(f"{Path(full[0]).stem} ended with {p.returncode}. {last[0]}".strip())
+        raise ScriptError(f"{_name(full[0])} ended with {p.returncode}. {last[0]}".strip())
     return result
 
 
@@ -118,6 +128,24 @@ def keep(command: str | list[str], *args: Any, cwd: str | None = None, env: dict
     """Runs a program that goes on until the user stops it, such as a development server."""
     link.tell("keep", step=current_id())
     run(command, *args, cwd=cwd, env=env)
+
+
+def launch(command: str | list[str], *args: Any, cwd: str | None = None, env: dict[str, str] | None = None, output: str | None = None) -> int:
+    """Starts a program and leaves it running: neither the end of the script nor the stop button ends it. (On Windows, if the app
+    itself was started in a job that lets nothing out, the program ends with that.) `output`: the file for what it prints. Gives
+    back its process id."""
+    full = _command(command, args)
+    with open(os.path.expanduser(output) if output else os.devnull, "ab") as out:
+        def start(**own: Any) -> int:
+            return subprocess.Popen(full, cwd=os.path.expanduser(cwd) if cwd else None, env={**os.environ, **env} if env else None, stdin=subprocess.DEVNULL, stdout=out, stderr=out, **own).pid
+
+        if os.name != "nt":
+            return start(start_new_session=True)
+        try:
+            # The job of the app ends with the script, so the program leaves it.
+            return start(creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB)
+        except PermissionError:
+            return start(creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 def http(method: str, url: str, *, json: Any = None, body: str | None = None, headers: dict[str, str] | None = None, auth: str | None = None, user: str | None = None, timeout: float = 30, check: bool = True) -> Data:
@@ -202,7 +230,7 @@ class Window:
         return Element(self, "item", name)
 
     def press(self, keys: str) -> None:
-        """Such as `Enter`, `Ctrl+S`."""
+        """Such as `Enter`, `Ctrl+S`; on a Mac `Cmd+S`."""
         _act("window.press", window=self._id, keys=keys)
 
     def type(self, text: str) -> None:
@@ -222,14 +250,15 @@ class Window:
 class _Ui:
     def open(self, name: str, *, program: str | None = None, timeout: float = 30) -> Window:
         """The window with this in its title, or the name of its program. If there is none, `program` is started first (by
-        default the one of this name in the Start menu)."""
+        default the one of this name in the Start menu or among the apps)."""
         return Window(**_act("ui.open", name=name, program=program, timeout=timeout))
 
     def window(self, name: str, *, timeout: float = 20) -> Window:
         return Window(**_act("ui.window", name=name, timeout=timeout))
 
     def password_window(self, *, timeout: float = 30) -> Window:
-        """Windows' own window that asks for a name and a password, or for signing in with a work or school account."""
+        """Windows' own window that asks for a name and a password, or for signing in with a work or school account. A Mac does not
+        let other programs use its own."""
         return Window(**_act("ui.password_window", timeout=timeout))
 
 

@@ -7,7 +7,12 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, BM_CLICK};
 
+use crate::text::plain;
 use crate::win::{self, Win};
+
+pub const BUTTON: UIA_CONTROLTYPE_ID = UIA_ButtonControlTypeId;
+pub const ROW: UIA_CONTROLTYPE_ID = UIA_ListItemControlTypeId;
+pub const TEXT: UIA_CONTROLTYPE_ID = UIA_TextControlTypeId;
 
 pub struct Uia {
     a: IUIAutomation,
@@ -26,11 +31,6 @@ pub struct Thing {
 
 fn failed(e: windows::core::Error) -> ActError {
     ActError::new(format!("the window could not be read: {}", e.message()))
-}
-
-/// Names as people see them: `&Save:` is `save`.
-fn plain(s: &str) -> String {
-    s.replace('&', "").trim().trim_end_matches([':', '…', '.']).split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
 fn is_kind(kind: &str, t: &Thing) -> bool {
@@ -226,11 +226,5 @@ mod tests {
         let _ = p.kill();
         let _ = p.wait();
         r.unwrap();
-    }
-
-    #[test]
-    fn names() {
-        assert_eq!(super::plain(" &Save  as… "), "save as");
-        assert_eq!(super::plain("Jelszó:"), "jelszó");
     }
 }

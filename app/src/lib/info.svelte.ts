@@ -1,5 +1,5 @@
 import { api, on, type Info } from './api';
-import { texts, type Key } from './i18n';
+import { macTexts, texts, type Key } from './i18n';
 
 // The app's state and settings, kept fresh in every window.
 let current = $state<Info>(null as unknown as Info);
@@ -15,7 +15,8 @@ export const app = {
 };
 
 /** A text in the language set; `{0}`, `{1}` are the values. */
-export const t = (key: Key, ...values: (string | number)[]) => texts[key][current.lang === 'hu' ? 0 : 1].replace(/\{(\d)\}/g, (_, n) => String(values[Number(n)] ?? ''));
+export const t = (key: Key, ...values: (string | number)[]) =>
+  ((current.platform === 'macos' && macTexts[key]) || texts[key])[current.lang === 'hu' ? 0 : 1].replace(/\{(\d)\}/g, (_, n) => String(values[Number(n)] ?? ''));
 
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
 
