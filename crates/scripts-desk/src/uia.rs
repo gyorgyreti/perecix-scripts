@@ -56,6 +56,11 @@ impl Uia {
         }
     }
 
+    /// What draws the field that has the keyboard, such as `XAML` or `Chrome`.
+    pub fn framework_in_use(&self) -> Option<String> {
+        unsafe { self.a.GetFocusedElement().and_then(|e| e.CurrentFrameworkId()) }.ok().map(|f| f.to_string())
+    }
+
     /// Everything in the window, in the order it is read.
     pub fn things(&self, w: Win) -> Result<Vec<Thing>, ActError> {
         unsafe {
@@ -165,14 +170,18 @@ impl Thing {
         if self.password {
             return Err(ActError::new("a password can't be read"));
         }
+        Ok(self.written().unwrap_or_else(|| self.name.clone()))
+    }
+    /// What is written into the field, if it tells.
+    pub fn written(&self) -> Option<String> {
+        if self.password {
+            return None;
+        }
         let read = |s: windows::core::Result<windows::core::BSTR>| s.map(|s| s.to_string()).ok();
         if let Some(v) = self.pattern::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|p| read(unsafe { p.CurrentValue() })) {
-            return Ok(v);
+            return Some(v);
         }
-        if let Some(v) = self.pattern::<IUIAutomationTextPattern>(UIA_TextPatternId).and_then(|p| read(unsafe { p.DocumentRange().and_then(|r| r.GetText(200_000)) })) {
-            return Ok(v);
-        }
-        Ok(self.name.clone())
+        self.pattern::<IUIAutomationTextPattern>(UIA_TextPatternId).and_then(|p| read(unsafe { p.DocumentRange().and_then(|r| r.GetText(200_000)) }))
     }
 }
 

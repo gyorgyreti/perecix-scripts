@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::uia::{Thing, Uia};
 use crate::win::{self, Win};
-use crate::{clip, input, safe, web};
+use crate::{clip, input, safe, typing, web};
 
 /// The step that clicks now. The others wait until it is over: there is only one mouse.
 #[derive(Default)]
@@ -223,10 +223,22 @@ impl Desk {
                 self.enter(w, &t)?;
                 match what {
                     "clear" => {
-                        input::press(&[0x11, 0x41])?;
-                        input::press(&[0x2E])?;
+                        if !typing::clear(w)? {
+                            input::press(&[0x11, 0x41])?;
+                            input::press(&[0x2E])?;
+                            // It may get to the keys late, and what is written next must not be deleted.
+                            poll(act, 1.0, || Ok(t.written().is_none_or(|f| f.trim().is_empty()).then_some(())))?;
+                        }
                     }
-                    "type" => self.type_into(act, w, m["text"].as_str().unwrap_or_default())?,
+                    "type" => {
+                        let text = m["text"].as_str().unwrap_or_default();
+                        self.type_into(act, w, text)?;
+                        if m["check"] != false && typing::can_be_read_back(text) {
+                            // It may show it a little later. A field that does not tell what is in it is not checked.
+                            let good = || !w.exists() || t.written().is_none_or(|f| f.chars().count() >= 190_000 || typing::is_in(&f, text));
+                            poll(act, 3.0, || Ok(good().then_some(())))?.ok_or_else(|| ActError::new("the field does not have in it what was typed"))?;
+                        }
+                    }
                     _ => {
                         input::press(&[0x11, 0x56])?;
                         // The other program reads the clipboard only now.
@@ -273,7 +285,7 @@ impl Desk {
 
     fn type_into(&self, act: &Act, w: Win, text: &str) -> Result<(), ActError> {
         input::wait_for_hands();
-        input::text(text, || {
+        typing::text(w, text, || {
             if act.stopped() {
                 return Err(ActError::new("stopped"));
             }

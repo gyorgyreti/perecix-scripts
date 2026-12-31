@@ -348,6 +348,7 @@ def main():
             assert r["state"] == "done", (r["error"], r["log"][-6:])
             assert r["result"] == {"version": "2.4.0", "saved": "77"}, r["result"]
             app.sees("Elkészült a kiadás", window="bar")
+            app.until("the bar has gone", lambda: not app.ask(windows=True)["bar"]["visible"])
             app.go(f"run/{run}")
             app.sees("Kész.", "Eredmény", "77", "Trial AI fejezte be")
             app.shot("run-done")

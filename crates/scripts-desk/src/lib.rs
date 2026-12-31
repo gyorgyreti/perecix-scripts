@@ -7,6 +7,8 @@ mod input;
 #[cfg(windows)]
 mod safe;
 #[cfg(windows)]
+mod typing;
+#[cfg(windows)]
 mod uia;
 mod web;
 #[cfg(windows)]

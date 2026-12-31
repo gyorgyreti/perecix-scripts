@@ -161,8 +161,10 @@ class Element:
         self._do("paste")
         return self
 
-    def type(self, text: str) -> "Element":
-        self._do("type", text=str(text))
+    def type(self, text: str, *, check: bool = True) -> "Element":
+        """Reads the field afterwards: if the text is not in it, that is an error. `check=False` is for a field that turns it
+        into something else."""
+        self._do("type", text=str(text), check=check)
         return self
 
     def clear(self) -> "Element":

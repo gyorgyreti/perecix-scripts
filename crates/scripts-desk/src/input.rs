@@ -114,31 +114,24 @@ pub fn parse(keys: &str) -> Result<Vec<u16>, ActError> {
 pub fn press(keys: &[u16]) -> Result<(), ActError> {
     let far = |k: u16| if [0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B].contains(&k) { KEYEVENTF_EXTENDEDKEY } else { KEYBD_EVENT_FLAGS(0) };
     let scan = |k: u16| unsafe { MapVirtualKeyW(k as u32, MAPVK_VK_TO_VSC) } as u16;
-    let mut all: Vec<INPUT> = keys.iter().map(|k| key(*k, scan(*k), far(*k))).collect();
-    all.extend(keys.iter().rev().map(|k| key(*k, scan(*k), far(*k) | KEYEVENTF_KEYUP)));
-    send(&all)
+    // Some programs look at what is held only when they get to the key, so there is a little time between them.
+    let down = keys.iter().map(|k| key(*k, scan(*k), far(*k)));
+    let up = keys.iter().rev().map(|k| key(*k, scan(*k), far(*k) | KEYEVENTF_KEYUP));
+    let mut result = Ok(());
+    for k in down.chain(up) {
+        // What is down has to come up, even if there was an error.
+        result = send(&[k]).and(result);
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    std::thread::sleep(Duration::from_millis(30));
+    result
 }
 
-/// Types a part of a text; `go_on` is asked before every few letters.
-pub fn text(t: &str, mut go_on: impl FnMut() -> Result<(), ActError>) -> Result<(), ActError> {
-    let chars: Vec<char> = t.replace("\r\n", "\n").chars().collect();
-    for part in chars.chunks(16) {
-        go_on()?;
-        for c in part {
-            match c {
-                '\n' => press(&[0x0D])?,
-                '\t' => press(&[0x09])?,
-                c => {
-                    let mut u = [0u16; 2];
-                    for s in c.encode_utf16(&mut u) {
-                        send(&[key(0, *s, KEYEVENTF_UNICODE), key(0, *s, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)])?;
-                    }
-                }
-            }
-        }
-        std::thread::sleep(Duration::from_millis(12));
-    }
-    Ok(())
+/// One letter, whatever keyboard is set.
+pub fn letter(units: &[u16]) -> Result<(), ActError> {
+    let mut all: Vec<INPUT> = units.iter().map(|u| key(0, *u, KEYEVENTF_UNICODE)).collect();
+    all.extend(units.iter().map(|u| key(0, *u, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)));
+    send(&all)
 }
 
 #[cfg(test)]

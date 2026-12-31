@@ -59,7 +59,7 @@ pub fn bar(app: &AppHandle, maybe: bool) {
 pub fn bar_height(app: AppHandle, h: f64) {
     let Some(w) = app.get_webview_window(BAR) else { return };
     if h < 1.0 {
-        let _ = w.hide();
+        hide(&w);
         return;
     }
     let _ = w.set_size(LogicalSize::new(BAR_WIDTH, h.min(500.0)));
@@ -83,6 +83,16 @@ fn show_quietly(w: &tauri::WebviewWindow) {
     }
     #[allow(unreachable_code)]
     let _ = w.show();
+}
+
+/// Tauri does not know about a window shown by `show_quietly`, and would leave it there: empty, but in the way of the mouse.
+fn hide(w: &tauri::WebviewWindow) {
+    let _ = w.hide();
+    #[cfg(windows)]
+    if let Ok(h) = w.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        unsafe { ShowWindow(h.0 as _, SW_HIDE) };
+    }
 }
 
 /// A message of a script, on the same bar.
