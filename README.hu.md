@@ -36,7 +36,7 @@ megtehet a gépen, amit te**. Ez áll közte és a baj között:
 
 ## Telepítés
 
-Az első változat még nem jelent meg; a Releases oldalon lesz.
+A legegyszerűbb a [Perecix app](https://github.com/gyorgyreti/perecix-app), a 0.1.7-es verziótól. Vagy kézzel:
 
 1. Töltsd le a `Perecix.Scripts_…_x64-setup.exe` fájlt a **Releases** oldalról
    (https://github.com/gyorgyreti/perecix-scripts/releases/latest), és indítsd el. Az app nincs aláírva, ezért a Windows
