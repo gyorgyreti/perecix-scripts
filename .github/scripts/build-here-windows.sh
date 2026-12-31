@@ -50,7 +50,15 @@ say "the installer"
 (cd app && npm run check -- --threshold error && npx tauri build --bundles nsis --config src-tauri/installer.json --config '{"bundle":{"useLocalToolsDir":true}}')
 export PERECIX_TEST_UV=$C/app/src-tauri/parts/uv.exe
 say "the tests"
-.github/scripts/tests-windows.sh
+# Perecix Deploy shows the percentage from the PROGRESS lines: how many tests and checks are done.
+progress() { echo "PROGRESS tests $(grep -cE '^(test .* [.][.][.] ok|ok: )' "$W/tests.log")"; }
+: > "$W/tests.log"
+(last=; while sleep 2 && kill -0 $$ 2> /dev/null; do now=$(progress); [ "$now" = "$last" ] || echo "$now"; last=$now; done) & watch=$!
+result=0
+.github/scripts/tests-windows.sh > "$W/tests.log" 2>&1 || result=$?
+{ kill $watch; wait $watch; } 2> /dev/null || true
+[ $result = 0 ] || { tail -40 "$W/tests.log"; exit $result; }
+progress
 cp target/release/bundle/nsis/*-setup.exe "$W/out/"
 jq.exe -n --arg commit "$commit" '{commit: $commit}' > "$W/out/ready.json"
 say "made and tried: $(ls "$W/out" | tr '\n' ' ')"
