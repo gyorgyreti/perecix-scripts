@@ -9,6 +9,7 @@ on:
         type: string
         required: true
       windows: { description: Manifest SHA-256, type: string }
+      mac: { description: Manifest SHA-256, type: string }
 permissions:
   contents: read
   actions: read
@@ -90,3 +91,71 @@ jobs:
           git rev-parse HEAD > passed
       - uses: actions/upload-artifact@v5
         with: { name: "tested-${{ steps.receipt.outputs.key }}", path: passed, overwrite: true }
+
+  # Only if our own Mac could not make it.
+  macos:
+    if: contains(inputs.local, 'mac') == false
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - uses: Swatinem/rust-cache@v2
+        with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      - name: Installer (.dmg)
+        run: |
+          (cd app && npm ci && npm run check -- --threshold error)
+          .github/scripts/mac-installer.sh
+      - name: Tests
+        run: |
+          export PERECIX_TEST_PYTHON=$(python -c 'import sys; print(sys.executable)') PERECIX_TEST_UV="$PWD/app/src-tauri/parts/uv-universal-apple-darwin"
+          .github/scripts/tests-mac.sh
+      - name: Sign with our own certificate
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          mkdir built && mv target/mac/*.app.tar.gz built/
+          .github/scripts/mac-installer.sh --sign built/*.app.tar.gz
+      - uses: actions/upload-artifact@v5
+        with: { name: Perecix-Scripts-mac, path: "target/mac/*", if-no-files-found: error }
+      - name: Start, approve and run a script, update
+        timeout-minutes: 12
+        run: .github/scripts/mac-trial.sh target/mac/*.app.tar.gz
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: screenshots-mac, path: screenshots }
+
+  macos-trial:
+    if: contains(inputs.local, 'mac')
+    permissions: { contents: write, actions: read }
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify mac draft
+        env:
+          EXPECTED: ${{ inputs.mac }}
+        run: |
+          export CONTENT_KEY=$(bash .github/scripts/tested.sh key)
+          python3 .github/scripts/receive.py mac
+      - name: Sign with our own certificate
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          .github/scripts/mac-installer.sh --sign package/*.app.tar.gz
+          rm package/*; mv target/mac/* package/
+      - uses: actions/upload-artifact@v5
+        with: { name: Perecix-Scripts-mac, path: "package/*", if-no-files-found: error, overwrite: true }
+      - name: Start, approve and run a script, update
+        timeout-minutes: 12
+        run: .github/scripts/mac-trial.sh package/*.app.tar.gz
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: screenshots-mac, path: screenshots }

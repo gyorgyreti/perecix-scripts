@@ -6,8 +6,9 @@
 # Build leaves an artifact named tested-<key> once all its jobs have passed. Only runs of our own branches count: a pull
 # request from a fork can leave an artifact with any name.
 set -euo pipefail
+command -v sha256sum > /dev/null || sha256sum() { shasum -a 256; }
 case "$1" in
-  key) git ls-tree -r HEAD | grep -vE '\.md$|\.github/(workflows/release\.yml|scripts/(latest\.mjs|assemble\.sh|build-here-windows\.sh))$' | sha256sum | cut -c1-40 ;;
+  key) git ls-tree -r HEAD | grep -vE '\.md$|\.github/(workflows/release\.yml|scripts/(latest\.mjs|assemble\.sh|build-here(-windows)?\.sh))$' | sha256sum | cut -c1-40 ;;
   find)
     gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$2" --jq '.artifacts[]
       | select(.expired | not) | .workflow_run | select(.repository_id == .head_repository_id) | .id' |

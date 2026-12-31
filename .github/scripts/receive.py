@@ -8,8 +8,8 @@ import subprocess
 import sys
 
 part = sys.argv[1]
-assert part == 'windows'
-batch = re.fullmatch(r'deploy-([a-f0-9]{32})-w', os.environ['GITHUB_REF_NAME'])[1]
+assert part in ('windows', 'mac')
+batch = re.fullmatch(r'deploy-([a-f0-9]{32})-[wm]+', os.environ['GITHUB_REF_NAME'])[1]
 tag = f'input-{batch}-{part}'
 def gh(*args):
     return subprocess.check_output(['gh', 'release', *args])

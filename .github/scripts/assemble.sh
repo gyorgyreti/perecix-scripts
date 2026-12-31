@@ -5,9 +5,9 @@ set -euo pipefail
 run=$1
 here=.github/scripts
 mkdir -p out
-gh run download "$run" --name Perecix-Scripts-windows --dir raw
+for part in windows mac; do gh run download "$run" --name "Perecix-Scripts-$part" --dir "raw/$part"; done
 # GitHub changes the spaces of the names to dots
 find raw -type f | while read -r f; do mv "$f" "out/$(basename "$f" | tr ' ' .)"; done
-for f in out/*-setup.exe; do app/node_modules/.bin/tauri signer sign --app-version "$VERSION" "$f" > /dev/null; done
+for f in out/*-setup.exe out/*.app.tar.gz; do app/node_modules/.bin/tauri signer sign --app-version "$VERSION" "$f" > /dev/null; done
 node "$here/latest.mjs" out "$VERSION" "https://github.com/$GITHUB_REPOSITORY" .github/release-notes.md
 ls -l out

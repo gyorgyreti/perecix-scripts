@@ -131,14 +131,21 @@ def keep(command: str | list[str], *args: Any, cwd: str | None = None, env: dict
 
 
 def launch(command: str | list[str], *args: Any, cwd: str | None = None, env: dict[str, str] | None = None, output: str | None = None) -> int:
-    """Starts a program and leaves it running: neither the end of the script nor the stop button ends it. `output`: the file for what
-    it prints. Gives back its process id."""
+    """Starts a program and leaves it running: neither the end of the script nor the stop button ends it. (On Windows, if the app
+    itself was started in a job that lets nothing out, the program ends with that.) `output`: the file for what it prints. Gives
+    back its process id."""
     full = _command(command, args)
-    # On Windows also CREATE_BREAKAWAY_FROM_JOB: the job of the app ends with the script.
-    own = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB} if os.name == "nt" else {"start_new_session": True}
     with open(os.path.expanduser(output) if output else os.devnull, "ab") as out:
-        p = subprocess.Popen(full, cwd=os.path.expanduser(cwd) if cwd else None, env={**os.environ, **env} if env else None, stdin=subprocess.DEVNULL, stdout=out, stderr=out, **own)
-    return p.pid
+        def start(**own: Any) -> int:
+            return subprocess.Popen(full, cwd=os.path.expanduser(cwd) if cwd else None, env={**os.environ, **env} if env else None, stdin=subprocess.DEVNULL, stdout=out, stderr=out, **own).pid
+
+        if os.name != "nt":
+            return start(start_new_session=True)
+        try:
+            # The job of the app ends with the script, so the program leaves it.
+            return start(creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB)
+        except PermissionError:
+            return start(creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 def http(method: str, url: str, *, json: Any = None, body: str | None = None, headers: dict[str, str] | None = None, auth: str | None = None, user: str | None = None, timeout: float = 30, check: bool = True) -> Data:
