@@ -13,13 +13,13 @@ WORD = "Not-a-real-1 ű"
 PAGE = """<!doctype html><meta charset=utf-8><title>Perecix page</title>
 <label>Name <input id=n></label> <label>Password <input id=p type=password></label>
 <label>Stubborn <input id=s onpaste="event.preventDefault()"></label>
-<button onclick="document.title = 'Perecix page got ' + n.value + ' ' + p.value">Check</button>"""
+<button onclick="document.title = 'Perecix page got ' + [n.value == 'Name 2', p.value == '""" + WORD + """', n.value.length, p.value.length]">Check</button>"""
 
 WINDOW, PASSWORD, WEB = "ui:Perecix trial window", "password-window", "ui:Perecix page"
 
 
 def one(name, body, *uses):
-    return script(name, "Trial", "from perecix import clipboard, step, ui\n\n" + body, uses=", ".join(json.dumps(u) for u in ("clipboard", *uses)))
+    return script(name, "Trial", "from perecix import clipboard, result, step, ui, wait\n\n" + body, uses=", ".join(json.dumps(u) for u in ("clipboard", *uses)))
 
 
 SCRIPTS = {
@@ -47,7 +47,8 @@ SCRIPTS = {
     clipboard.set({WORD!r})
     w.password().paste()
     w.button("Check").click()
-    ui.window("Perecix page got Name 2 " + {WORD!r}, timeout=10)
+    wait(1)
+result(title=ui.window("Perecix page").title)
 """, WEB),
     "lost": one("Lost", f"""with step("Pasting"):
     clipboard.set({WORD!r})
@@ -77,20 +78,20 @@ def main():
             told = [line.get("text") for line in r["log"]]
             error = " ".join([r["error"], *(s["error"] for s in r["steps"])]).strip()
             assert WORD not in json.dumps([r["log"], error], ensure_ascii=False), "what was pasted is in the log"
-            return r["state"], told, error
+            return r["state"], told, error, r["result"]
 
         try:
             app.until("the page", lambda: app.js("!!document.querySelector('nav')"), 60)
             out = folder / "out"
             started.append(subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(here / "window.ps1"), "-Out", str(out)]))
-            state, told, error = run("fill")
+            state, told, error, given = run("fill")
             saved = folder / "out-saved.txt"
-            assert state == "done" and "paste-unknown" not in told, (state, told, error)
+            assert state == "done" and "paste-unknown" not in told, (state, told, error, given)
             assert saved.read_text(encoding="utf-8") == f"Name 1|{WORD}", saved.read_text(encoding="utf-8")
             print("ok: into an ordinary field, and seen there", flush=True)
 
-            state, told, error = run("sign")
-            assert state == "done" and "paste-unknown" in told, (state, told, error)
+            state, told, error, given = run("sign")
+            assert state == "done" and "paste-unknown" in told, (state, told, error, given)
             signed = folder / "out-signed.txt"
             app.until("what the window was given", signed.exists)
             time.sleep(.5)
@@ -98,12 +99,13 @@ def main():
             print("ok: into Windows' own window for a password, which does not tell", flush=True)
 
             started.append(subprocess.Popen([str(edge), f"--user-data-dir={folder / 'edge'}", "--no-first-run", "--no-default-browser-check", f"--app={page.as_uri()}"]))
-            state, told, error = run("web")
-            assert state == "done" and "paste-unknown" in told, (state, told, error)
+            state, told, error, given = run("web")
+            assert state == "done" and "paste-unknown" in told, (state, told, error, given)
+            assert "got true,true," in given["title"], given
             print("ok: into the field for a password of a web page, which does not tell", flush=True)
 
-            state, told, error = run("lost")
-            assert state != "done" and "did not get into the field" in error, (state, told, error)
+            state, told, error, given = run("lost")
+            assert state != "done" and "did not get into the field" in error, (state, told, error, given)
             print("ok: what does not get there is an error", flush=True)
         finally:
             app.p.stdin.close()
