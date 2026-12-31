@@ -435,7 +435,9 @@ def main():
             app.until("the tab", lambda: app.ask(windows=True).get("tab", {}).get("visible"))
             app.js("window.__TAURI_INTERNALS__.invoke('tab_toggle'), 1", "tab")
             app.until("the panel", lambda: app.ask(windows=True).get("tab-panel", {}).get("visible"))
-            app.sees("Teljes kiadás", "Minden leállítása: Ctrl+Alt+Esc", window="tab-panel")
+            # The installed app has the key while it runs beside the trial.
+            taken = "stop" in app.call("get_info")["hotkeys_taken"]
+            app.sees("Teljes kiadás", "Mind leállítása" if taken else "Minden leállítása: Ctrl+Alt+Esc", window="tab-panel")
             app.shot("panel", "tab-panel")
             check("the tab and its panel")
             assert not app.js("wrong"), app.js("wrong")
