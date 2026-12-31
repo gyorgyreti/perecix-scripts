@@ -1,5 +1,5 @@
 //! For tests only (feature `drive`): commands on the standard input, one JSON in each line, answers on the output.
-//! `{"window": "main", "js": "..."}`, `{"windows": true}`, `{"pointer": [x, y, button is down]}` for the tab at the edge.
+//! `{"window": "main", "js": "..."}`, `{"window": "main", "shot": "/path.tiff"}` (on a Mac), `{"windows": true}`, `{"pointer": [x, y, button is down]}` for the tab at the edge.
 
 use std::io::BufRead;
 
@@ -34,10 +34,31 @@ fn one(app: &AppHandle, v: &Value) -> Value {
         *perecix_tabs::window::POINTER.lock().unwrap() = Some((at(0), at(1), p.get(2) == Some(&Value::Bool(true))));
         return Value::Null;
     }
-    let (Some(w), Some(js)) = (v["window"].as_str().and_then(|l| app.get_webview_window(l)), v["js"].as_str()) else { return json!({ "error": "no window" }) };
+    let Some(w) = v["window"].as_str().and_then(|l| app.get_webview_window(l)) else { return json!({ "error": "no window" }) };
     let (tx, rx) = std::sync::mpsc::channel::<Value>();
-    let _ = w.eval_with_callback(js, move |r| {
-        let _ = tx.send(serde_json::from_str(&r).unwrap_or(Value::Null));
-    });
+    if let Some(js) = v["js"].as_str() {
+        let _ = w.eval_with_callback(js, move |r| {
+            let _ = tx.send(serde_json::from_str(&r).unwrap_or(Value::Null));
+        });
+    } else if let Some(_path) = v["shot"].as_str() {
+        #[cfg(target_os = "macos")]
+        shot(&w, _path.to_string(), tx);
+    }
     rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap_or(json!({ "error": "no answer" }))
+}
+
+/// What the web view draws, also without the permission to see the screen.
+#[cfg(target_os = "macos")]
+fn shot(w: &tauri::WebviewWindow, path: String, tx: std::sync::mpsc::Sender<Value>) {
+    use objc2_app_kit::NSImage;
+    use objc2_foundation::NSError;
+    let _ = w.with_webview(move |v| {
+        let v = unsafe { &*v.inner().cast::<objc2_web_kit::WKWebView>() };
+        let done = block2::RcBlock::new(move |i: *mut NSImage, _: *mut NSError| {
+            let data = unsafe { i.as_ref() }.and_then(|i| i.TIFFRepresentation());
+            let ok = data.is_some_and(|d| std::fs::write(&path, d.to_vec()).is_ok());
+            let _ = tx.send(json!(ok));
+        });
+        unsafe { v.takeSnapshotWithConfiguration_completionHandler(None, &done) };
+    });
 }

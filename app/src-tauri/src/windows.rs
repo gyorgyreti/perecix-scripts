@@ -7,12 +7,17 @@ use crate::state::AppState;
 pub const MAIN: &str = "main";
 pub const BAR: &str = "bar";
 const BAR_WIDTH: f64 = 620.0;
+/// A trial on somebody's Mac does not take the keyboard at every page it opens.
+const QUIET: bool = cfg!(all(target_os = "macos", feature = "drive"));
 
 pub fn open_main(app: &AppHandle, route: &str) {
+    in_dock(app, !QUIET);
     if let Some(w) = app.get_webview_window(MAIN) {
         let _ = w.unminimize();
         let _ = w.show();
-        let _ = w.set_focus();
+        if !QUIET {
+            let _ = w.set_focus();
+        }
         if !route.is_empty() {
             let _ = w.emit_to(MAIN, "navigate", route);
         }
@@ -21,10 +26,24 @@ pub fn open_main(app: &AppHandle, route: &str) {
     let (app, url) = (app.clone(), format!("index.html#main/{route}"));
     // On a separate thread: on Windows creating a window from an event handler can get stuck.
     std::thread::spawn(move || {
-        if let Ok(w) = WebviewWindowBuilder::new(&app, MAIN, WebviewUrl::App(url.into())).title("Perecix Scripts").inner_size(1240.0, 780.0).min_inner_size(900.0, 560.0).center().build() {
-            let _ = w.set_focus();
+        if let Ok(w) = WebviewWindowBuilder::new(&app, MAIN, WebviewUrl::App(url.into())).title("Perecix Scripts").inner_size(1240.0, 780.0).min_inner_size(900.0, 560.0).center().focused(!QUIET).build() {
+            if !QUIET {
+                let _ = w.set_focus();
+            }
+            #[cfg(target_os = "macos")]
+            w.on_window_event(move |ev| {
+                if let tauri::WindowEvent::Destroyed = ev {
+                    in_dock(&app, false);
+                }
+            });
         }
     });
+}
+
+/// On a Mac the app is in the Dock and among the programs to switch to only while its main window is open.
+fn in_dock(_app: &AppHandle, _yes: bool) {
+    #[cfg(target_os = "macos")]
+    let _ = _app.set_activation_policy(if _yes { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });
 }
 
 static ONE: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
@@ -79,6 +98,20 @@ fn show_quietly(w: &tauri::WebviewWindow) {
     if let Ok(h) = w.hwnd() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
         unsafe { ShowWindow(h.0 as _, SW_SHOWNOACTIVATE) };
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::rc::Retained;
+        use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior as B};
+        let v = w.clone();
+        let _ = w.run_on_main_thread(move || {
+            if let Some(n) = v.ns_window().ok().and_then(|p| unsafe { Retained::retain(p.cast::<NSWindow>()) }) {
+                // Over full screen programs too, on every desktop.
+                n.setCollectionBehavior(B::CanJoinAllSpaces | B::FullScreenAuxiliary | B::Stationary | B::IgnoresCycle);
+                n.orderFrontRegardless();
+            }
+        });
         return;
     }
     #[allow(unreachable_code)]

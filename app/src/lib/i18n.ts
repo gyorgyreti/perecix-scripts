@@ -189,6 +189,8 @@ export const texts = {
   holdLocked: ['Le van zárva a képernyő', 'The screen is locked'],
   holdAfter: ['utána magától megy tovább', 'then it goes on by itself'],
   holdMouseMore: ['Ha kész vagy, engedd tovább', 'Let it go on when you are ready'],
+  holdTrust: ['Engedd meg, hogy más programokat kezeljen', 'Let it use other programs'],
+  allowIt: ['Engedélyezés', 'Allow'],
   openSafe: ['Safe megnyitása', 'Open the Safe'],
   neverAi: ['Amit az AI sosem kap meg', 'What the AI never gets'],
   passwordStep: ['Jelszavas lépés', 'A step with a password'],
@@ -208,6 +210,7 @@ export const texts = {
   evToYou: ['Rád vár', 'Waiting for you'],
   evHoldSafe: ['Vár, amíg feloldod a Safe-et', 'Waits until you unlock the Safe'],
   evHoldMouse: ['Megállt, mert használod az egeret', 'Stopped, because you use the mouse'],
+  evHoldTrust: ['Vár, amíg megengeded, hogy más programokat kezeljen', 'Waits until you let it use other programs'],
   evHoldLocked: ['Vár, mert le van zárva a képernyő', 'Waits, because the screen is locked'],
   evAiLate: ['Az AI nem válaszolt, rád vár', 'The AI has not answered, it waits for you'],
   evTaken: ['Átvetted az AI-tól', 'You have taken it over from the AI'],
@@ -366,6 +369,10 @@ export const texts = {
   secExactHint: ['Az app védett helyen őrzi, más program nem írhatja át', 'The app keeps it in a protected place, where no other program can change it'],
   secPassword: ['A jelszavak a Safe-ben maradnak', 'Passwords stay in the Safe'],
   secPasswordHint: ['A script a Safe másolás gombját nyomja meg. A jelszó nem kerül a naplóba, és AI sem kapja meg.', 'The script presses the copy button of the Safe. The password gets neither into the log nor to an AI.'],
+  secTrust: ['Más programok kezelése', 'Using other programs'],
+  secTrustOn: ['Engedélyezve: a scriptek ablakokat kezelhetnek, kattinthatnak és gépelhetnek', 'Allowed: the scripts can use windows, click and type'],
+  secTrustOff: ['Csak annak a scriptnek kell, amelyik kattint vagy gépel. A Rendszerbeállítások › Adatvédelem és biztonság › Kisegítő lehetőségek alatt kapcsold be a Perecix Scriptset.', 'Only a script that clicks or types needs it. Turn on Perecix Scripts in System Settings › Privacy & Security › Accessibility.'],
+  systemsTitle: ['Ezen a rendszeren fut', 'It runs on'],
   secStop: ['Vészleállítás', 'Emergency stop'],
   secStopHint: ['Azonnal leállít minden scriptet és amit elindítottak', 'Stops every script at once, with everything they have started'],
   stopNow: ['Mind leállítása', 'Stop all'],
@@ -402,3 +409,12 @@ export const texts = {
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type Key = keyof typeof texts;
+
+/** What is different on a Mac: there the app has no more rights than the user's other programs. */
+export const macTexts: Partial<Record<Key, readonly [string, string]>> = {
+  ownWords: ['Ez a script saját bevallása. A kódot is nézd át: a Python ennél többet is tudna.', 'This is what the script itself says. Read the code too: Python could do more than this.'],
+  secAdmin: ['A te jogaiddal fut', 'It runs with your rights'],
+  secAdminHint: ['Az app és minden script megteheti a fájljaiddal és a programjaiddal, amit te. Ezért csak olyat hagyj jóvá, amit átnéztél.', 'The app and every script can do with your files and programs what you can. So approve only what you have read.'],
+  secExactHint: ['Az app a jóváhagyott másolatot futtatja, nem a fájlt. A te nevedben futó más programok ellen ezt a másolatot a Mac nem védi.', 'The app runs the approved copy, not the file. The Mac does not protect that copy from other programs running in your name.'],
+  autostartHint: ['Bejelentkezéskor', 'When you sign in'],
+};

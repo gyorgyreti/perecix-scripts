@@ -30,7 +30,7 @@ pub struct AppState {
     pub ais: Mutex<Vec<String>>,
     pub python: Mutex<PythonState>,
     pub home: PathBuf,
-    /// Only administrators can write it.
+    /// On Windows only administrators can write it, on a Mac only the user can open it.
     pub own: PathBuf,
 }
 
@@ -106,6 +106,8 @@ pub fn watch(app: AppHandle) {
                 let _ = app.emit("scripts", ());
             }
             before = now;
+            #[cfg(target_os = "macos")]
+            scripts_desk::stay_awake(st.engine.busy());
             #[cfg(windows)]
             if n % 20 == 0 && st.engine.busy() {
                 use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};

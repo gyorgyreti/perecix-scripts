@@ -34,13 +34,17 @@ fn folders(app: &tauri::AppHandle) -> Result<Folders, Box<dyn std::error::Error>
     Ok(Folders { python, own, home: app.path().home_dir()? })
 }
 
-/// uv is installed beside the app.
+/// uv is installed with the app.
 fn uv(app: &tauri::AppHandle) -> PathBuf {
     #[cfg(feature = "drive")]
     if let Some(p) = std::env::var_os("PERECIX_SCRIPTS_UV") {
         return p.into();
     }
-    app.path().resource_dir().unwrap_or_default().join(if cfg!(windows) { "uv.exe" } else { "uv" })
+    if cfg!(target_os = "macos") {
+        // Programs are beside the app's own in its folder, where they are signed too.
+        return std::env::current_exe().unwrap_or_default().with_file_name("uv");
+    }
+    app.path().resource_dir().unwrap_or_default().join("uv.exe")
 }
 
 fn fixed_python() -> Option<PathBuf> {
@@ -56,7 +60,10 @@ pub fn run() {
     {
         context.config_mut().identifier += ".test";
     }
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(not(windows))]
+    let builder = builder.plugin(autostart::plugin(admin::NAME));
+    builder
         .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::open_main(app, "")))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -64,6 +71,12 @@ pub fn run() {
         .on_menu_event(|app, ev| menus::on_event(app, ev.id().as_ref()))
         .setup(|app| {
             let h = app.handle().clone();
+            // Its icon is in the Dock only while its main window is open.
+            #[cfg(target_os = "macos")]
+            {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                scripts_desk::prepare();
+            }
             let f = folders(&h)?;
             std::fs::create_dir_all(&f.own)?;
             let settings = Settings::load(&f.own.join("settings.json"));
@@ -123,6 +136,8 @@ pub fn run() {
             commands::open_folder,
             commands::open_editor,
             commands::show_safe,
+            commands::get_trusted,
+            commands::ask_for_trust,
             commands::open_link,
             commands::choose_path,
             commands::open_main,
@@ -143,6 +158,9 @@ pub fn run() {
         .run(|app, ev| match ev {
             // Closing the windows does not quit: the app goes on running in the tray.
             tauri::RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            // Its icon in the Dock, or it is started again.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => windows::open_main(app, ""),
             tauri::RunEvent::Exit => {
                 if let Some(st) = app.try_state::<AppState>() {
                     st.engine.stop_all();

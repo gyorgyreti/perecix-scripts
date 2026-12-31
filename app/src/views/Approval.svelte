@@ -6,9 +6,10 @@
   import { api, errText, type Content, type Looked, type StartError, type Whole } from '../lib/api';
   import Back from '../lib/Back.svelte';
   import Diff from '../lib/Diff.svelte';
-  import { when, whyNot } from '../lib/format';
+  import { SYSTEM, systems, when, whyNot } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
-  import { t } from '../lib/info.svelte';
+  import { app, t } from '../lib/info.svelte';
+  import { here } from '../lib/look';
   import { describe, group } from '../lib/uses';
 
   /** `what`: `proposal/<id>` or `review/<script>`. */
@@ -117,6 +118,10 @@
         {/each}
       </div>
       <p class="note">{t('ownWords')}</p>
+      {#if looked.meta}
+        <h2 class="section">{t('systemsTitle')}</h2>
+        <div class="box rows"><div><span class="sign" class:warn={!here(looked.meta)}><Icon name="screen" /></span><span class="what"><b>{systems(looked.meta.systems)}</b><small>{t('thisSystem', SYSTEM[app.info.platform] ?? app.info.platform)}</small></span></div></div>
+      {/if}
       {#if looked.meta?.packages.length}
         <h2 class="section">{t('packages')}<small>{t(lock === null ? 'packagesWait' : 'packagesExact')}</small></h2>
         <div class="box said mono">{#each versions.length ? versions : looked.meta.packages as v}<div>{v}</div>{/each}</div>

@@ -1,5 +1,6 @@
-//! The app runs as administrator, so what it runs must not be changed by a program that does not: its folder can be written
-//! only by administrators, and what other programs could set for it is not taken over.
+//! On Windows the app runs as administrator, so what it runs must not be changed by a program that does not: its folder can be written
+//! only by administrators, and what other programs could set for it is not taken over. On a Mac it runs with the rights of the
+//! user, and what more it needs (using other programs) the user allows in the System Settings.
 
 use std::path::{Path, PathBuf};
 
@@ -156,12 +157,15 @@ mod imp {
         let system = PathBuf::from(r"C:\Windows\System32\schtasks.exe");
         Command::new(system).args(args).creation_flags(0x0800_0000).output().is_ok_and(|o| o.status.success())
     }
-    pub fn autostart() -> bool {
+    pub fn autostart(_: &tauri::AppHandle) -> bool {
+        there()
+    }
+    fn there() -> bool {
         schtasks(&["/query", "/tn", TASK])
     }
-    pub fn set_autostart(on: bool, dir: &Path) -> bool {
+    pub fn set_autostart(_: &tauri::AppHandle, on: bool, dir: &Path) -> bool {
         if !on {
-            return !autostart() || schtasks(&["/delete", "/tn", TASK, "/f"]);
+            return !there() || schtasks(&["/delete", "/tn", TASK, "/f"]);
         }
         let Ok(exe) = std::env::current_exe() else { return false };
         let file = dir.join("autostart.xml");
@@ -173,18 +177,63 @@ mod imp {
 }
 
 #[cfg(not(windows))]
+#[cfg_attr(feature = "drive", allow(dead_code))]
 mod imp {
     use super::*;
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 
+    use perecix_desktop::autostart;
+
+    /// The name of its entry among what starts with the Mac.
+    pub const NAME: &str = "Perecix Scripts";
+
+    /// A folder only the user can open.
+    pub fn own(path: &Path) -> std::io::Result<()> {
+        if let Ok(m) = std::fs::symlink_metadata(path) {
+            let above = path.parent().and_then(|p| p.metadata().ok()).map(|m| m.uid());
+            if m.file_type().is_symlink() || !m.is_dir() || Some(m.uid()) != above {
+                return Err(std::io::Error::other("the folder of the app is not the user's own"));
+            }
+        }
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(path)?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+    }
+
+    /// The folders of the app: for Python, and for the rest.
     pub fn folders() -> std::io::Result<(PathBuf, PathBuf)> {
-        Err(std::io::Error::other("the Mac comes later"))
+        let home = std::env::home_dir().ok_or_else(|| std::io::Error::other("the user has no folder"))?;
+        let base = home.join("Library/Application Support/Perecix Scripts");
+        own(&base)?;
+        Ok((base.join("python"), base))
     }
-    pub fn clean_environment() {}
-    pub fn autostart() -> bool {
-        false
+
+    pub fn clean_environment() {
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy().to_uppercase();
+            if ["PYTHON", "UV_", "DYLD_"].iter().any(|p| name.starts_with(p)) {
+                std::env::remove_var(k);
+            }
+        }
+        // Started from the Finder, it is told only of the system's own commands, not of those that the user has installed.
+        let now = std::env::var_os("PATH").unwrap_or_default();
+        let home = std::env::home_dir().unwrap_or_default();
+        if let Ok(all) = std::env::join_paths(path(&std::env::split_paths(&now).collect::<Vec<_>>(), &home, |d| d.is_dir())) {
+            std::env::set_var("PATH", all);
+        }
     }
-    pub fn set_autostart(_on: bool, _dir: &Path) -> bool {
-        false
+
+    /// The usual folders of commands that are not in the list yet come first, as in the Terminal.
+    pub fn path(now: &[PathBuf], home: &Path, there: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
+        let usual = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"].map(PathBuf::from).into_iter().chain([home.join(".local/bin")]);
+        usual.filter(|d| !now.contains(d) && there(d)).chain(now.iter().cloned()).collect()
+    }
+
+    pub fn autostart(app: &tauri::AppHandle) -> bool {
+        autostart::is_enabled(app, NAME)
+    }
+    pub fn set_autostart(app: &tauri::AppHandle, on: bool, _dir: &Path) -> bool {
+        // Turning off what is off is an error for the system.
+        (!on && !autostart(app)) || autostart::set(app, NAME, on).is_ok()
     }
 }
 
@@ -218,6 +267,26 @@ mod tests {
     fn the_task_runs_this_program_as_administrator() {
         let t = super::task(r"C:\Program Files\A & B\x.exe", "S-1-5-21-1");
         assert!(t.contains(r#"<Command>"C:\Program Files\A &amp; B\x.exe"</Command><Arguments>--autostart</Arguments>"#) && t.contains("HighestAvailable") && t.contains("PT0S"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_commands_of_the_user_are_found_too() {
+        let p = |s: &str| std::path::PathBuf::from(s);
+        let all = super::path(&[p("/usr/bin"), p("/usr/local/bin")], &p("/Users/a"), |d| !d.ends_with("sbin"));
+        assert_eq!(all, [p("/opt/homebrew/bin"), p("/Users/a/.local/bin"), p("/usr/bin"), p("/usr/local/bin")]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn its_folder_is_only_the_users() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("perecix-own-{}", std::process::id()));
+        super::own(&d.join("a")).unwrap();
+        assert_eq!(d.join("a").metadata().unwrap().permissions().mode() & 0o777, 0o700);
+        std::os::unix::fs::symlink(d.join("a"), d.join("b")).unwrap();
+        assert!(super::own(&d.join("b")).is_err());
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[cfg(windows)]

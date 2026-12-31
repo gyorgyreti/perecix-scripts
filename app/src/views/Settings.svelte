@@ -6,19 +6,27 @@
   import SettingsRow from 'perecix-common/SettingsRow.svelte';
   import { api, errText, type Settings } from '../lib/api';
   import { data } from '../lib/data.svelte';
-  import { keys, when } from '../lib/format';
+  import { keys, openKeys, stopKeys, when } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
 
   let { page, go }: { page: string; go: (route: string) => void } = $props();
 
   const PAGES = ['general', 'ai', 'security', 'keys', 'python', 'about'] as const;
-  // The same ones as in app/src-tauri/src/settings.rs.
-  const STOP = ['ctrl+alt+esc', 'ctrl+shift+f12', 'win+alt+end'], OPEN = ['win+alt+s', 'win+shift+f9', 'ctrl+shift+f8'];
+  const STOP = stopKeys(), OPEN = openKeys(), mac = app.info.platform === 'macos';
   const s = $derived(app.info.settings);
 
   let autostart = $state(false), error = $state(''), message = $state(''), busy = $state(''), copied = $state(''), moved = $state(false);
   onMount(() => void api.autostart().then((v) => (autostart = v)));
+  // It is turned on in the System Settings, so it is looked at again and again while it is seen.
+  let trusted = $state(true);
+  $effect(() => {
+    if (!mac || page !== 'security') return;
+    const look = () => void api.trusted().then((v) => (trusted = v));
+    look();
+    const n = setInterval(look, 1500);
+    return () => clearInterval(n);
+  });
   $effect(() => {
     void page;
     error = message = '';
@@ -114,6 +122,7 @@
   {:else if page === 'security'}
     <SettingsCard>
       <SettingsRow text={t('secAdmin')} hint={t('secAdminHint')} buttons>{''}</SettingsRow>
+      {#if mac}<SettingsRow text={t('secTrust')} hint={t(trusted ? 'secTrustOn' : 'secTrustOff')} buttons>{#if trusted}<Icon name="check" />{:else}<button class="btn small" onclick={() => api.askForTrust()}>{t('allowIt')}</button>{/if}</SettingsRow>{/if}
       <SettingsRow text={t('secExact')} hint={t('secExactHint')} buttons>{''}</SettingsRow>
       <SettingsRow text={t('secPassword')} hint={t('secPasswordHint')} buttons>{''}</SettingsRow>
     </SettingsCard>

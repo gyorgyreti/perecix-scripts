@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn every_choice_is_valid() {
-        let own = (1..=9).map(|n| format!("win+alt+{n}")).chain((1..=12).map(|n| format!("ctrl+shift+f{n}")));
+        let own = (1..=9).flat_map(|n| [format!("win+alt+{n}"), format!("ctrl+alt+{n}")]).chain((1..=12).map(|n| format!("ctrl+shift+f{n}")));
         for c in crate::settings::STOP.iter().chain(&crate::settings::OPEN).map(|s| s.to_string()).filter(|c| !c.is_empty()).chain(own) {
             assert!(parse(&c).is_some(), "{c}");
         }

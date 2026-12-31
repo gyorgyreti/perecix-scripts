@@ -70,12 +70,12 @@ pub fn set_client(app: AppHandle, name: String, allowed: Option<bool>) {
 }
 
 #[tauri::command(async)]
-pub fn get_autostart() -> bool {
-    admin::autostart()
+pub fn get_autostart(app: AppHandle) -> bool {
+    admin::autostart(&app)
 }
 #[tauri::command(async)]
-pub fn set_autostart(st: S, on: bool) -> Result<(), String> {
-    if admin::set_autostart(on, &st.own) { Ok(()) } else { Err(st.tr("e_autostart")) }
+pub fn set_autostart(app: AppHandle, st: S, on: bool) -> Result<(), String> {
+    if admin::set_autostart(&app, on, &st.own) { Ok(()) } else { Err(st.tr("e_autostart")) }
 }
 
 // ---- Scripts
@@ -211,7 +211,11 @@ pub fn set_prefs(app: AppHandle, st: S, id: String, prefs: Prefs) -> Result<(), 
 #[tauri::command]
 pub async fn choose_program(app: AppHandle, id: String, program: String) -> Option<PathBuf> {
     let a = app.clone();
-    let p = tauri::async_runtime::spawn_blocking(move || a.dialog().file().add_filter("exe", &["exe", "cmd", "bat"]).blocking_pick_file()).await.ok()??.into_path().ok()?;
+    let p = tauri::async_runtime::spawn_blocking(move || {
+        let d = a.dialog().file();
+        let d = if cfg!(windows) { d.add_filter("exe", &["exe", "cmd", "bat"]) } else { d.set_directory("/Applications") };
+        d.blocking_pick_file()
+    }).await.ok()??.into_path().ok()?;
     let st = app.state::<AppState>();
     let mut prefs = st.engine.library.prefs(&id);
     prefs.paths.insert(program, p.to_string_lossy().into_owned());
@@ -321,12 +325,12 @@ pub fn prepare_python(app: AppHandle) {
     state::python_ready(app);
 }
 
-/// Opened by the Explorer, so what opens has the user's ordinary rights.
+/// On Windows opened by the Explorer, so what opens has the user's ordinary rights.
 fn open(target: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new(r"C:\Windows\explorer.exe").arg(target).spawn();
     #[cfg(not(windows))]
-    let _ = std::process::Command::new("open").arg(target).spawn();
+    let _ = std::process::Command::new("/usr/bin/open").arg(target).spawn();
 }
 
 #[tauri::command(async)]
@@ -337,8 +341,26 @@ pub fn open_folder(st: S) {
 /// The Safe's window, for the user to unlock it.
 #[tauri::command(async)]
 pub fn show_safe() {
+    #[cfg(not(windows))]
+    let _ = scripts_desk::open_from_start("Perecix Safe");
+    #[cfg(windows)]
     if let Some((_, id)) = scripts_desk::start_menu().into_iter().find(|(name, _)| name == "Perecix Safe") {
         open(&format!("shell:AppsFolder\\{id}"));
+    }
+}
+
+/// Whether the app may use the windows of other programs. Only a Mac asks the user about that.
+#[tauri::command(async)]
+pub fn get_trusted() -> bool {
+    scripts_desk::trusted()
+}
+/// The system asks, and puts the app into its list, where the user can turn it on.
+#[tauri::command]
+pub fn ask_for_trust() {
+    #[cfg(target_os = "macos")]
+    {
+        scripts_desk::ask_for_trust();
+        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
     }
 }
 
@@ -346,7 +368,7 @@ pub fn show_safe() {
 #[tauri::command(async)]
 pub fn open_editor(st: S, id: String) {
     if let Some(f) = st.engine.library.content(&id).map(|_| st.engine.library.file(&id)) {
-        open(&format!("vscode://file/{}", f.to_string_lossy().replace('\\', "/").replace(' ', "%20")));
+        open(&format!("vscode://file/{}", f.to_string_lossy().replace('\\', "/").trim_start_matches('/').replace(' ', "%20")));
     }
 }
 

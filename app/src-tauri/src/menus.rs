@@ -29,8 +29,12 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    TrayIconBuilder::with_id(TRAY)
-        .icon(tauri::include_image!("icons/32x32.png"))
+    // In the menu bar of a Mac only its shape counts: the system colours it.
+    #[cfg(target_os = "macos")]
+    let tray = TrayIconBuilder::with_id(TRAY).icon_templated(tauri::include_image!("icons/tray-mac.png"));
+    #[cfg(not(target_os = "macos"))]
+    let tray = TrayIconBuilder::with_id(TRAY).icon(tauri::include_image!("icons/32x32.png"));
+    tray
         .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, ev| {

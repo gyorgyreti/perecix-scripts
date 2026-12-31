@@ -2,14 +2,17 @@
 run, an AI takes its turns through the real MCP program, and pictures are made of the pages.
 
 cargo build -p scripts-mcp -p perecix-scripts --features perecix-scripts/drive,tauri/custom-protocol
-python app/test/drive.py target/debug/perecix-scripts.exe <python 3.13> [folder for the pictures]
-python app/test/drive.py target/debug/perecix-scripts.exe --uv <uv.exe>     its own Python, downloaded
+python app/test/drive.py target/debug/perecix-scripts <python 3.13> [folder for the pictures]
+python app/test/drive.py target/debug/perecix-scripts --uv <uv>     its own Python, downloaded
+(On Windows the programs end in .exe.)
 """
 import base64, json, os, pathlib, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 
 EXE, PYTHON, SHOTS = [*sys.argv[1:], None, None][:3]
-MCP = pathlib.Path(EXE).with_name("perecix-scripts-mcp.exe")
-PIPE = rf"\\.\pipe\perecix-scripts-trial-{os.getpid()}"
+WINDOWS = sys.platform == "win32"
+MCP = pathlib.Path(EXE).with_name("perecix-scripts-mcp" + (".exe" if WINDOWS else ""))
+PIPE = rf"\\.\pipe\perecix-scripts-trial-{os.getpid()}" if WINDOWS else f"/tmp/perecix-scripts-trial-{os.getpid()}.sock"
+HERE, ELSEWHERE = ("windows", "macos") if WINDOWS else ("macos", "windows")
 
 NAME = "Trial AI"      # of the AI program
 
@@ -28,7 +31,7 @@ HEAD = '''# /// script
 '''
 
 
-def script(name, description, body, version=1, systems='"windows"', uses="", more=""):
+def script(name, description, body, version=1, systems=f'"{HERE}"', uses="", more=""):
     return HEAD.format(name=name, description=description, version=version, systems=systems, uses=uses, more=more) + body
 
 
@@ -104,7 +107,7 @@ UNZIP = script("Letöltések rendezése", "Kicsomagol, és mappákba rendez.", '
 with step("Rendezés"):
     pass
 ''', systems='"windows", "macos"', more='#\n# [[tool.perecix.programs]]\n# name = "Nincs Ilyen Program"\n# version = ">=24"\n# url = "https://example.com/letoltes"\n')
-MAC = script("Esti mentés", "Csak a másik gépen.", "from perecix import step\n", systems='"macos"')
+OTHER = script("Esti mentés", "Csak a másik gépen.", "from perecix import step\n", systems=f'"{ELSEWHERE}"')
 
 
 class Pictures:
@@ -208,6 +211,11 @@ class App:
     def shot(self, name, window="main"):
         if SHOTS and PYTHON != "--uv":
             time.sleep(.4)
+            if not WINDOWS:
+                tiff = pathlib.Path(SHOTS, f"{name}.tiff")
+                assert self.ask(window=window, shot=str(tiff)) is True, name
+                subprocess.run(["sips", "-s", "format", "png", tiff, "--out", tiff.with_suffix(".png")], check=True, stdout=subprocess.DEVNULL)
+                return tiff.unlink()
             r = self.pictures.ask(window, "Page.captureScreenshot", format="png")
             pathlib.Path(SHOTS, f"{name}.png").write_bytes(base64.b64decode(r["data"]))
 
@@ -243,7 +251,7 @@ def main():
         folder = pathlib.Path(tmp)
         files = folder / "home" / "Perecix Scripts"
         files.mkdir(parents=True)
-        for id_, source in {"release": RELEASE, "clean": CLEAN, "server": SERVER, "unzip": UNZIP, "evening": MAC}.items():
+        for id_, source in {"release": RELEASE, "clean": CLEAN, "server": SERVER, "unzip": UNZIP, "evening": OTHER}.items():
             (files / f"{id_}.py").write_text(source, encoding="utf-8")
         (files / "release.schema.json").write_text(json.dumps(RELEASE_SCHEMA, ensure_ascii=False, indent=2), encoding="utf-8")
         (folder / "own").mkdir()
@@ -270,7 +278,7 @@ def main():
             app.shot("approval-list")
             for id_ in ["release", "clean", "server", "unzip", "evening"]:
                 app.go(f"review/{id_}")
-                app.sees("Mit használna", {"release": "Összeállítás", "clean": "Keresés", "server": "Szerver", "unzip": "Rendezés", "evening": "macos"}[id_])
+                app.sees("Mit használna", {"release": "Összeállítás", "clean": "Keresés", "server": "Szerver", "unzip": "Rendezés", "evening": f'systems = ["{ELSEWHERE}"]'}[id_])
                 if id_ == "release":
                     app.shot("review")
                 app.click("Jóváhagyom")
@@ -384,12 +392,13 @@ def main():
             app.sees("Amit az app kiolvas belőle", "1 lépés")
             app.shot("editor")
             app.js("(() => { const l = document.querySelector('.cm-activeLine'); document.querySelector('.cm-content').focus(); getSelection().selectAllChildren(l); return 1 })()")
-            app.until("the selection", lambda: app.js("document.querySelectorAll('.cm-selectionBackground').length"))
+            if WINDOWS:     # On a Mac the trial does not take the keyboard, and without that the editor shows no selection.
+                app.until("the selection", lambda: app.js("document.querySelectorAll('.cm-selectionBackground').length"))
             line = app.js("getComputedStyle(document.querySelector('.cm-activeLine')).backgroundColor")
             assert "/ 0.0" in line, line
             app.shot("editor-selection")
-            app.js("(b => (b.click(), 1))([...document.querySelectorAll('.check input')][1])")
-            app.sees('systems = ["windows", "macos"]')
+            app.js(f"(b => (b.click(), 1))([...document.querySelectorAll('.check input')][{1 if WINDOWS else 0}])")
+            app.sees(f'systems = ["{HERE}", "{ELSEWHERE}"]')
             app.click("Mentés")
             app.sees("Elmentve és jóváhagyva.")
             app.until("it is approved", lambda: app.call("get_script", id="clean")["standing"] == "approved")
@@ -429,7 +438,7 @@ def main():
                     app.sees("Üzenet az AI-nak", "Hozzáadás paranccsal")
             app.call("set_settings", patch={"theme": "dark", "language": "en"})
             app.go("script/release")
-            app.sees("Favourite" if False else "Steps", "at the same time")
+            app.sees("Steps", "at the same time")
             app.shot("script-dark-en")
             app.call("set_settings", patch={"theme": "light", "language": "hu"})
             check("statistics and settings")
@@ -439,7 +448,7 @@ def main():
             app.until("the panel", lambda: app.ask(windows=True).get("tab-panel", {}).get("visible"))
             # The installed app has the key while it runs beside the trial.
             taken = "stop" in app.call("get_info")["hotkeys_taken"]
-            app.sees("Teljes kiadás", "Mind leállítása" if taken else "Minden leállítása: Ctrl+Alt+Esc", window="tab-panel")
+            app.sees("Teljes kiadás", "Mind leállítása" if taken else "Minden leállítása: " + ("Ctrl+Alt+Esc" if WINDOWS else "⌃⌥Esc"), window="tab-panel")
             app.shot("panel", "tab-panel")
             check("the tab and its panel")
             assert not app.js("wrong"), app.js("wrong")
