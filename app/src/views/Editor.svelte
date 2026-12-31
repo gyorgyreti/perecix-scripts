@@ -182,7 +182,7 @@
               {#each HOTKEYS.filter((k) => !usedKeys.includes(k)) as k}<option value={k}>{keys(k)}</option>{/each}
             </select>
           </label>
-          {#if syncStatus()?.chosen}<label><span class="what"><b>{t('onDrive')}</b><small>{t('onDriveHint')}</small></span><input type="checkbox" checked={!s.prefs.local_only} onchange={(e) => api.localOnly(id, !e.currentTarget.checked).then(async () => (s = await api.script(id)))} /></label>{/if}
+          {#if syncStatus()?.chosen}<label><span class="what"><b>{t('onDrive')}</b><small>{t('onDriveHint')}</small></span><input type="checkbox" checked={!s.prefs.local_only && !s.ask_drive} onchange={(e) => api.localOnly(id, !e.currentTarget.checked).then(async () => (s = await api.script(id)))} /></label>{/if}
           <div><span class="what"></span><button class="btn small danger" onclick={() => (asking = 'remove')}><Icon name="trash" size={14} />{t('remove')}</button></div>
         </div>
       </aside>

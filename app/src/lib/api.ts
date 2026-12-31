@@ -43,6 +43,8 @@ export interface Script {
 export interface Listed extends Script {
   /** How many of the programs it needs are not there. */
   missing: number;
+  /** Not said yet whether it may go to Google Drive. */
+  ask_drive: boolean;
 }
 export interface Content {
   source: string;
@@ -79,6 +81,7 @@ export interface Whole extends Script {
   needs: Need[];
   flow: Flow;
   file: string;
+  ask_drive: boolean;
 }
 export interface Looked {
   meta: Meta | null;
@@ -210,6 +213,8 @@ export interface SyncStatus {
   email: string;
   /** The user has said which scripts may go. */
   chosen: boolean;
+  /** Another computer shows the code that opens what is on Drive. */
+  need_code: boolean;
   busy: boolean;
   error: string;
   last: number;
@@ -258,6 +263,9 @@ export const api = {
   signOut: () => invoke<void>('sign_out'),
   syncNow: () => invoke<void>('sync_now'),
   chooseSync: (stay: string[]) => invoke<void>('choose_sync', { stay }),
+  syncCode: () => invoke<string>('get_sync_code'),
+  useCode: (code: string) => invoke<void>('use_sync_code', { code }),
+  restartSync: () => invoke<void>('restart_sync'),
   localOnly: (id: string, on: boolean) => invoke<void>('set_local_only', { id, on }),
 
   python: () => invoke<void>('prepare_python'),

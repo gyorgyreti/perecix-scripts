@@ -73,7 +73,8 @@ Macen (macOS 14 vagy újabb, Apple chip vagy Intel):
   Ha a `claude` vagy a `codex` parancs elérhető a terminálban, egy kimásolható parancs is megteszi. Más, MCP-t ismerő program is jó: a parancs az app mappájában lévő `perecix-scripts-mcp.exe`,
   Macen a `/Applications/Perecix Scripts.app/Contents/MacOS/perecix-scripts-mcp`.
 - **Ugyanazok a scriptek minden gépeden:** a Beállítások → Szinkronizálás oldalon Google-fiókkal jelentkezhetsz be. A scriptek a saját
-  Drive-od rejtett mappájába kerülnek, és te választod ki, melyik mehet fel. Ami érkezik, az a másik gépen is csak a jóváhagyásod
+  Drive-od rejtett mappájába kerülnek, titkosítva, így a Google sem tudja elolvasni őket. A másik gépeden egyszer be kell írni a kódot,
+  amelyet ez a gép mutat. Ha a kód már egyik gépen sincs meg, a gépen lévő scriptekkel kezdheted újra. Te választod ki, melyik mehet fel, és az új scripteknél az alkalmazás megkérdezi. Ami érkezik, az a másik gépen is csak a jóváhagyásod
   után fut. A jóváhagyások, a futások és a statisztika ott maradnak, ahol keletkeztek.
 - **A fül** a képernyő szélén a kedvenceidet indítja, a felső kis sáv pedig szól, ha te következel.
 

@@ -1,6 +1,6 @@
-**0.2.0** — Perecix Scripts now runs on the Mac too (macOS 14 or newer). Every script shows whether it runs on Windows, on a Mac or on both. Your scripts can be the same on all your computers through your own Google Drive: Settings → Sync. You choose which ones go up, and what arrives runs only after you approve it there too.
+**0.3.0** — Your scripts are now encrypted on your computer before they go to Google Drive, so Google can’t read them either. Update Perecix Scripts on all your computers. The first one makes a code (Settings → Sync), and your other computers ask for it once. The earlier readable copy is deleted from Drive for good. The app now also asks before a new script goes up.
 
-**0.2.0** – A Perecix Scripts már Macen is fut (macOS 14 vagy újabb). Minden scriptnél látszik, hogy Windowson, Macen vagy mindkettőn fut. A scriptjeid a saját Google Drive-odon keresztül minden gépeden ugyanazok lehetnek: Beállítások → Szinkronizálás. Te választod ki, melyik kerüljön fel, és ami érkezik, az a másik gépen is csak a jóváhagyásod után fut.
+**0.3.0** – A scriptjeid mostantól már a gépeden titkosítva lesznek, mielőtt a Google Drive-ra kerülnek, így a Google sem tudja elolvasni őket. Frissítsd a Perecix Scriptset minden gépeden. Az első gép készít egy kódot (Beállítások → Szinkronizálás), a többi egyszer elkéri. A korábbi, olvasható példány végleg törlődik a Drive-ról. Új script pedig csak akkor megy fel, ha megengeded.
 
 Install: on Windows *_x64-setup.exe, on a Mac *_universal.dmg, or from the Perecix app. An installed copy offers the update by itself.
 

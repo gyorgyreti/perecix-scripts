@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use parking_lot::Mutex;
+use scripts_core::seal::Key;
 use scripts_core::sync::{Drive, Failed, Outcome, RemoteFile, FILE_NAME};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -54,6 +55,8 @@ pub struct Status {
     pub email: String,
     /// The user has said which scripts may go; nothing goes or comes before that.
     pub chosen: bool,
+    /// What is on Drive opens only with the code that another computer shows.
+    pub need_code: bool,
     pub busy: bool,
     /// Empty if there is no error.
     pub error: String,
@@ -122,44 +125,51 @@ fn client() -> Option<Client> {
     option_env!("GOOGLE_CLIENT_JSON").and_then(parse_client)
 }
 
-/// Where the sign-in is kept: the system's own keychain.
+/// Where the sign-in and the key of the encryption are kept: the system's own keychain.
 #[cfg(not(feature = "drive"))]
 mod keychain {
     use super::AppHandle;
 
-    fn entry() -> Option<keyring::Entry> {
-        keyring::Entry::new("Perecix Scripts", "google-refresh-token").ok()
+    fn entry(what: &str) -> Option<keyring::Entry> {
+        keyring::Entry::new("Perecix Scripts", what).ok()
     }
-    pub fn read(_: &AppHandle) -> Option<String> {
-        entry()?.get_password().ok()
+    pub fn read(_: &AppHandle, what: &str) -> Option<String> {
+        entry(what)?.get_password().ok()
     }
-    pub fn write(_: &AppHandle, t: &str) -> bool {
-        entry().is_some_and(|e| e.set_password(t).is_ok() && e.get_password().is_ok_and(|v| v == t))
+    pub fn write(_: &AppHandle, what: &str, t: &str) -> bool {
+        entry(what).is_some_and(|e| e.set_password(t).is_ok() && e.get_password().is_ok_and(|v| v == t))
     }
-    pub fn forget(_: &AppHandle) {
-        if let Some(e) = entry() {
+    pub fn forget(_: &AppHandle, what: &str) {
+        if let Some(e) = entry(what) {
             let _ = e.delete_credential();
         }
     }
 }
-/// For tests only: a file in the folder of the trial, so that no trial reaches the user's keychain.
+/// For tests only: files in the folder of the trial, so that no trial reaches the user's keychain.
 #[cfg(feature = "drive")]
 mod keychain {
     use super::{AppHandle, AppState, Manager};
     use keyring as _;
 
-    fn file(app: &AppHandle) -> std::path::PathBuf {
-        app.state::<AppState>().own.join("trial-keychain")
+    fn file(app: &AppHandle, what: &str) -> std::path::PathBuf {
+        app.state::<AppState>().own.join(format!("trial-{what}"))
     }
-    pub fn read(app: &AppHandle) -> Option<String> {
-        std::fs::read_to_string(file(app)).ok()
+    pub fn read(app: &AppHandle, what: &str) -> Option<String> {
+        std::fs::read_to_string(file(app, what)).ok()
     }
-    pub fn write(app: &AppHandle, t: &str) -> bool {
-        std::fs::write(file(app), t).is_ok()
+    pub fn write(app: &AppHandle, what: &str, t: &str) -> bool {
+        std::fs::write(file(app, what), t).is_ok()
     }
-    pub fn forget(app: &AppHandle) {
-        let _ = std::fs::remove_file(file(app));
+    pub fn forget(app: &AppHandle, what: &str) {
+        let _ = std::fs::remove_file(file(app, what));
     }
+}
+const SIGN_IN: &str = "google-refresh-token";
+/// Kept as its code.
+const KEY: &str = "sync-key";
+
+fn key(app: &AppHandle) -> Option<Key> {
+    Key::of_code(&keychain::read(app, KEY)?)
 }
 
 fn http() -> reqwest::Client {
@@ -175,7 +185,7 @@ fn set_status(app: &AppHandle, f: impl FnOnce(&mut Status)) {
 /// At start.
 pub fn start(app: &AppHandle) {
     let account = app.state::<AppState>().sync.scripts.account();
-    let token = !account.is_empty() && keychain::read(app).is_some();
+    let token = !account.is_empty() && keychain::read(app, SIGN_IN).is_some();
     set_status(app, |s| {
         s.available = client().is_some();
         s.signed_in = token;
@@ -273,7 +283,7 @@ pub async fn sign_in(app: &AppHandle) -> Result<(), String> {
     }
     let (Some(email), Some(refresh)) = (tok.email(), tok.refresh_token.clone()) else { return Err(st.tr("e_login")) };
     let _gate = st.sync.gate.lock().await;
-    if !keychain::write(app, &refresh) {
+    if !keychain::write(app, SIGN_IN, &refresh) {
         return Err(st.tr("e_keystore"));
     }
     *st.sync.access.lock() = Some(tok.access());
@@ -288,7 +298,8 @@ pub async fn sign_in(app: &AppHandle) -> Result<(), String> {
 pub async fn sign_out(app: &AppHandle) {
     let st = app.state::<AppState>();
     let _gate = st.sync.gate.lock().await;
-    keychain::forget(app);
+    keychain::forget(app, SIGN_IN);
+    keychain::forget(app, KEY);
     *st.sync.access.lock() = None;
     st.sync.scripts.use_account("");
     set_status(app, |s| *s = Status { available: s.available, ..Status::default() });
@@ -403,7 +414,7 @@ async fn access_token(app: &AppHandle) -> Result<String, Error> {
         }
     }
     let c = client().ok_or(Error::Auth)?;
-    let rt = keychain::read(app).ok_or(Error::Auth)?;
+    let rt = keychain::read(app, SIGN_IN).ok_or(Error::Auth)?;
     let form = [("client_id", c.client_id.as_str()), ("client_secret", c.client_secret.as_str()), ("refresh_token", rt.as_str()), ("grant_type", "refresh_token")];
     let resp = http().post(at().token).form(&form).send().await?;
     match resp.status().as_u16() {
@@ -416,10 +427,58 @@ async fn access_token(app: &AppHandle) -> Result<String, Error> {
     Ok(tok.access_token)
 }
 
-async fn one_round(app: &AppHandle) -> Round {
+async fn drive(app: &AppHandle) -> Result<GoogleDrive, Error> {
+    Ok(GoogleDrive { http: http(), token: access_token(app).await? })
+}
+
+/// After a refusal the access is asked for once more: it may have expired early.
+async fn one_round(app: &AppHandle, key: Option<&Key>) -> Round {
     let st = app.state::<AppState>();
-    let drive = GoogleDrive { http: http(), token: access_token(app).await.map_err(Failed::Drive)? };
-    st.sync.scripts.round(&drive, &st.engine.library).await
+    let once = async || st.sync.scripts.round(&drive(app).await.map_err(Failed::Drive)?, &st.engine.library, key).await;
+    match once().await {
+        Err(Failed::Drive(Error::Http(401))) => {
+            *st.sync.access.lock() = None;
+            once().await
+        }
+        r => r,
+    }
+}
+
+/// The code for the user's other computers, or nothing if there is none yet.
+pub fn code(app: &AppHandle) -> String {
+    key(app).map(|k| k.code()).unwrap_or_default()
+}
+
+/// The user has typed the code that the other computer shows. It is kept only if it opens what is on Drive.
+pub async fn use_code(app: &AppHandle, code: &str) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let k = Key::of_code(code).ok_or_else(|| st.tr("e_code_typo"))?;
+    let _gate = st.sync.gate.lock().await;
+    st.sync.scripts.dirty.store(true, Ordering::SeqCst);
+    let r = one_round(app, Some(&k)).await;
+    if matches!(r, Err(Failed::Closed)) {
+        return Err(st.tr("e_code_other"));
+    }
+    if r.is_ok() && !keychain::write(app, KEY, &k.code()) {
+        return Err(st.tr("e_keystore"));
+    }
+    let error = done(app, &r);
+    if error.is_empty() { Ok(()) } else { Err(error) }
+}
+
+/// The code is lost: what is on Drive is deleted, and what is here goes up with a new one.
+pub async fn start_again(app: &AppHandle) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let _gate = st.sync.gate.lock().await;
+    let r = async { st.sync.scripts.start_again(&drive(app).await?).await }.await;
+    if let Err(e) = r {
+        // The access is asked for again the next time.
+        *st.sync.access.lock() = None;
+        return Err(st.tr(if matches!(e, Error::Offline) { "e_offline" } else { "e_google" }));
+    }
+    keychain::forget(app, KEY);
+    st.sync.changed();
+    Ok(())
 }
 
 /// One round, if the user is signed in and has chosen.
@@ -431,29 +490,40 @@ async fn round(app: &AppHandle) -> Option<Round> {
         return None;
     }
     set_status(app, |s| s.busy = true);
-    let mut r = one_round(app).await;
-    if matches!(r, Err(Failed::Drive(Error::Http(401)))) {
-        // The access has expired early: a new one is asked for once.
-        *st.sync.access.lock() = None;
-        r = one_round(app).await;
+    let mut r = one_round(app, key(app).as_ref()).await;
+    if matches!(r, Err(Failed::NoKey)) {
+        let k = Key::random();
+        if keychain::write(app, KEY, &k.code()) {
+            r = one_round(app, Some(&k)).await;
+        }
     }
+    done(app, &r);
+    Some(r)
+}
+
+/// Shows what has become of a round, and gives what was wrong.
+fn done(app: &AppHandle, r: &Round) -> String {
+    let st = app.state::<AppState>();
     set_status(app, |s| {
         s.busy = false;
         s.error.clear();
-        match &r {
+        s.need_code = matches!(r, Err(Failed::Closed));
+        match r {
             Ok(_) => s.last = scripts_core::now(),
             Err(Failed::Drive(Error::Auth)) => (s.signed_in, s.need_relogin) = (false, true),
             Err(Failed::Drive(Error::Offline)) => s.error = st.tr("e_offline"),
             Err(Failed::Drive(Error::Http(_))) => s.error = st.tr("e_google"),
             Err(Failed::Unreadable) => s.error = st.tr("e_sync_newer"),
             Err(Failed::Folder) => s.error = st.tr("e_sync_folder"),
+            Err(Failed::NoKey) => s.error = st.tr("e_keystore"),
+            Err(Failed::Closed) => {}
         }
     });
     if r.as_ref().is_ok_and(|o| o.here) {
         crate::hotkeys::register(app);
         let _ = app.emit("scripts", ());
     }
-    Some(r)
+    st.sync.status().error
 }
 
 fn spawn(app: AppHandle) {

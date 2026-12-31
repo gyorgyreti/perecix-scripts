@@ -51,12 +51,27 @@ impl Drive for Cloud {
 }
 
 impl Cloud {
+    /// What the computers see in it; Drive itself sees `raw`.
     fn text(&self) -> String {
-        self.files.lock().iter().map(|f| String::from_utf8_lossy(&f.2).into_owned()).collect()
+        self.files.lock().iter().map(|f| if let File::Open(b) = seal::read(&f.2, Some(&key())) { b } else { f.2.clone() }).map(|b| String::from_utf8(b).unwrap()).collect()
+    }
+    fn raw(&self) -> String {
+        self.files.lock().iter().map(|f| String::from_utf8(f.2.clone()).unwrap()).collect()
+    }
+    /// As 0.2.0 left it.
+    fn plain(&self) {
+        let t = self.text();
+        self.put(t.trim_end());
     }
     fn put(&self, text: &str) {
         *self.files.lock() = vec![("x".into(), 1, text.as_bytes().to_vec())];
     }
+}
+
+/// The two computers' key.
+fn key() -> Key {
+    static K: std::sync::OnceLock<Key> = std::sync::OnceLock::new();
+    K.get_or_init(Key::random).clone()
 }
 
 struct Computer {
@@ -75,12 +90,13 @@ impl Computer {
     }
     /// Changed `ago` seconds before now.
     fn write(&self, id: &str, source: &str, ago: u64) {
+        self.s.state.lock().may().insert(id.into());
         self.l.write(id, &c(source)).unwrap();
         std::fs::File::options().write(true).open(self.l.file(id)).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(ago)).unwrap();
         self.s.dirty.store(true, Ordering::SeqCst);
     }
     fn round(&self, cloud: &Cloud) -> Outcome {
-        done(self.s.round(cloud, &self.l)).unwrap()
+        done(self.s.round(cloud, &self.l, Some(&key()))).unwrap()
     }
     fn source(&self, id: &str) -> Option<String> {
         self.l.content(id).map(|c| c.source)
@@ -97,6 +113,7 @@ fn c(source: &str) -> Content {
 #[test]
 fn a_script_gets_over_but_not_its_approval() {
     let (cloud, a, b) = (Cloud::default(), Computer::new(), Computer::new());
+    a.write("x", "", 0);
     a.l.write("x", &Content { source: "print(1)".into(), schema: "{}".into() }).unwrap();
     a.l.approve("x", &a.l.content("x").unwrap(), String::new()).unwrap();
     assert_eq!(a.round(&cloud), Outcome { here: false, there: true });
@@ -247,10 +264,10 @@ fn switched_off_while_it_goes_up() {
 fn nothing_is_written_over_that_can_not_be_read() {
     let a = Computer::new();
     a.write("x", "1", 0);
-    for bad in ["", "not json", "[]", r#"{"format":1}"#, r#"{"format":2,"scripts":{}}"#] {
+    for bad in ["", "not json", "[]", r#"{"format":1}"#, r#"{"format":2,"scripts":{}}"#, r#"{"format":3,"key":"x"}"#] {
         let cloud = Cloud::default();
         cloud.put(bad);
-        assert_eq!(done(a.s.round(&cloud, &a.l)), Err(Failed::Unreadable), "{bad}");
+        assert_eq!(done(a.s.round(&cloud, &a.l, Some(&key()))), Err(Failed::Unreadable), "{bad}");
         assert_eq!(cloud.text(), bad);
         assert!(a.s.dirty.load(Ordering::SeqCst));
     }
@@ -261,6 +278,7 @@ fn nothing_is_written_over_that_can_not_be_read() {
     assert_eq!(a.l.ids(), ["ok", "x"]);
     assert!(!a.d.0.join("evil.py").exists());
     let v: Value = serde_json::from_str(&cloud.text()).unwrap();
+    assert!(cloud.raw().starts_with(r#"{"format":2"#));
     assert_eq!((&v["scripts"]["z"]["kind"], &v["scripts"]["../evil"]["source"], &v["scripts"]["x"]["source"]), (&json!("new"), &json!("bad"), &json!("1")));
 }
 
@@ -269,14 +287,14 @@ fn errors_lose_nothing() {
     let (cloud, a, b) = (Cloud::default(), Computer::new(), Computer::new());
     a.write("x", "1", 0);
     cloud.no_upload.store(true, Ordering::SeqCst);
-    assert_eq!(done(a.s.round(&cloud, &a.l)), Err(Failed::Drive("offline")));
+    assert_eq!(done(a.s.round(&cloud, &a.l, Some(&key()))), Err(Failed::Drive("offline")));
     cloud.no_upload.store(false, Ordering::SeqCst);
     assert!(a.round(&cloud).there);
     b.round(&cloud);
     // The folder is not there: that is not a deletion.
     std::fs::rename(a.l.folder(), a.d.0.join("away")).unwrap();
     a.s.dirty.store(true, Ordering::SeqCst);
-    assert_eq!(done(a.s.round(&cloud, &a.l)), Err(Failed::Folder));
+    assert_eq!(done(a.s.round(&cloud, &a.l, Some(&key()))), Err(Failed::Folder));
     b.s.dirty.store(true, Ordering::SeqCst);
     b.round(&cloud);
     assert_eq!(b.source("x").as_deref(), Some("1"));
@@ -304,4 +322,126 @@ fn another_account_starts_again() {
     assert!(a.s.chosen());
     a.s.use_account("b@example.com");
     assert!(!a.s.chosen() && !Sync::new(&a.d.0.join("own")).chosen());
+}
+
+#[test]
+fn drive_sees_nothing_readable() {
+    let (cloud, a, b) = (Cloud::default(), Computer::new(), Computer::new());
+    a.write("holiday", "# secret plan", 0);
+    a.round(&cloud);
+    assert!(cloud.text().contains("holiday") && !cloud.raw().contains("holiday") && !cloud.raw().contains("secret") && !cloud.raw().contains("source"));
+    // Without the code nothing happens, neither here nor there.
+    let (before, other) = (cloud.raw(), Key::random());
+    b.write("mine", "1", 0);
+    for k in [None, Some(&other)] {
+        assert_eq!(done(b.s.round(&cloud, &b.l, k)), Err(Failed::Closed));
+    }
+    assert_eq!((cloud.raw(), b.l.ids()), (before, vec!["mine".to_string()]));
+    b.round(&cloud);
+    a.round(&cloud);
+    assert_eq!((a.l.ids(), b.l.ids()), (vec!["holiday".to_string(), "mine".into()], a.l.ids()));
+}
+
+#[test]
+fn from_the_readable_one_of_0_2_0() {
+    let (cloud, a, b) = (Cloud::default(), Computer::new(), Computer::new());
+    a.write("x", "1", 100);
+    a.write("y", "secret plan", 100);
+    a.round(&cloud);
+    b.round(&cloud);
+    cloud.plain();
+    // Only on Drive: its computer is gone.
+    cloud.put(&cloud.raw().replacen(r#""scripts":{"#, r#""scripts":{"far":{"updated":5,"source":"far away","schema":""},"#, 1));
+    // As 0.2.0 wrote its own file: it has no `may`.
+    let f = a.d.0.join("own/sync.json");
+    let mut v: Value = read_json(&f).unwrap();
+    v.as_object_mut().unwrap().remove("may");
+    std::fs::write(&f, v.to_string()).unwrap();
+    let a = Computer { s: Sync::new(&a.d.0.join("own")), ..a };
+    a.l.approve("x", &c("1"), String::new()).unwrap();
+
+    assert_eq!(done(a.s.round(&cloud, &a.l, None)), Err(Failed::NoKey));
+    assert!(cloud.raw().contains("secret plan"), "nothing is lost before the encrypted one is there");
+    cloud.no_upload.store(true, Ordering::SeqCst);
+    assert_eq!(done(a.s.round(&cloud, &a.l, Some(&key()))), Err(Failed::Drive("offline")));
+    assert!(cloud.raw().contains("secret plan"));
+    cloud.no_upload.store(false, Ordering::SeqCst);
+    a.round(&cloud);
+    assert!(!cloud.raw().contains("secret plan") && !cloud.raw().contains("far away"));
+    let files = cloud.files.lock().iter().map(|f| f.0.clone()).collect::<Vec<_>>();
+    assert!(files.len() == 1 && files[0] != "x", "a new file, because the old one has its history on Drive: {files:?}");
+    assert_eq!((a.source("far").as_deref(), a.l.script("x").unwrap().standing), (Some("far away"), Standing::Approved));
+
+    // 0.2.0 was in the middle of a round, and put up a readable one again.
+    b.write("x", "newer", 0);
+    let old = json!({ "format": 1, "scripts": { "y": { "updated": now_ms() + 9, "gone": "deleted" } } }).to_string();
+    cloud.files.lock().push(("old".into(), 9999, old.into_bytes()));
+    a.round(&cloud);
+    assert_eq!((cloud.files.lock().len(), a.source("y").as_deref()), (1, Some("secret plan")));
+    // What it has comes over when it is updated too.
+    b.round(&cloud);
+    a.round(&cloud);
+    assert_eq!((a.source("x").as_deref(), b.source("far").as_deref()), (Some("newer"), Some("far away")));
+}
+
+#[test]
+fn two_keys_at_the_same_time() {
+    let (cloud, a, b) = (Cloud::default(), Computer::new(), Computer::new());
+    let other = Cloud::default();
+    a.write("x", "1", 0);
+    b.write("y", "2", 0);
+    a.round(&cloud);
+    done(b.s.round(&other, &b.l, Some(&Key::random()))).unwrap();
+    cloud.files.lock().push(other.files.lock().pop().map(|f| ("second".into(), f.1, f.2)).unwrap());
+    // The second one has to type the code of the first.
+    assert_eq!(done(b.s.round(&cloud, &b.l, Some(&Key::random()))), Err(Failed::Closed));
+    a.round(&cloud);
+    assert_eq!(cloud.files.lock().len(), 1);
+    b.round(&cloud);
+    a.round(&cloud);
+    assert_eq!((a.l.ids(), b.l.ids()), (vec!["x".to_string(), "y".into()], a.l.ids()));
+}
+
+#[test]
+fn the_code_is_lost() {
+    let (cloud, a) = (Cloud::default(), Computer::new());
+    a.write("x", "1", 0);
+    done(a.s.round(&cloud, &a.l, Some(&Key::random()))).unwrap();
+    a.s.dirty.store(true, Ordering::SeqCst);
+    assert_eq!(done(a.s.round(&cloud, &a.l, Some(&key()))), Err(Failed::Closed));
+    done(a.s.start_again(&cloud)).unwrap();
+    assert!(cloud.files.lock().is_empty() && a.source("x").is_some());
+    a.round(&cloud);
+    assert!(cloud.text().contains(r#""x""#));
+}
+
+#[test]
+fn a_new_script_waits_for_the_user() {
+    let (cloud, a, b) = (Cloud::default(), Computer::new(), Computer::new());
+    a.write("x", "1", 0);
+    a.round(&cloud);
+    b.round(&cloud);
+    assert!(!a.s.undecided(&a.l, "x") && !b.s.undecided(&b.l, "x"));
+    a.l.write("new", &c("just an idea")).unwrap();
+    a.s.dirty.store(true, Ordering::SeqCst);
+    a.round(&cloud);
+    assert!(a.s.undecided(&a.l, "new") && !cloud.text().contains("idea"));
+    // The other computer has one with the same name: neither is touched.
+    b.write("new", "of b", 100);
+    b.round(&cloud);
+    a.round(&cloud);
+    assert!(!a.s.dirty.load(Ordering::SeqCst), "it does not go round and round");
+    assert_eq!((a.source("new").as_deref(), b.source("new").as_deref()), (Some("just an idea"), Some("of b")));
+    // Yes.
+    a.s.local_only("new", false);
+    a.round(&cloud);
+    b.round(&cloud);
+    assert_eq!((a.s.undecided(&a.l, "new"), b.source("new").as_deref()), (false, Some("just an idea")));
+    // Deleted and made again: that is a new one.
+    a.l.delete("new").unwrap();
+    a.s.deleted("new");
+    a.round(&cloud);
+    a.l.write("new", &c("again")).unwrap();
+    assert!(a.s.undecided(&a.l, "new"));
+    assert!(Sync::new(&a.d.0.join("own")).undecided(&a.l, "new"), "it is remembered");
 }

@@ -85,6 +85,8 @@ pub struct Listed {
     #[serde(flatten)]
     script: Script,
     missing: usize,
+    /// The user has not said yet whether it may go to Drive.
+    ask_drive: bool,
 }
 
 #[tauri::command(async)]
@@ -94,7 +96,7 @@ pub fn list_scripts(st: S) -> Vec<Listed> {
         .library
         .scripts()
         .into_iter()
-        .map(|s| Listed { missing: scripts_core::programs::needs(&s.meta, &all, &s.prefs.paths).iter().filter(|n| !n.ok).count(), script: s })
+        .map(|s| Listed { missing: scripts_core::programs::needs(&s.meta, &all, &s.prefs.paths).iter().filter(|n| !n.ok).count(), ask_drive: st.sync.scripts.undecided(&st.engine.library, &s.id), script: s })
         .collect()
 }
 
@@ -108,6 +110,7 @@ pub struct Whole {
     needs: Vec<Need>,
     flow: Value,
     file: PathBuf,
+    ask_drive: bool,
 }
 
 #[tauri::command(async)]
@@ -119,6 +122,7 @@ pub fn get_script(st: S, id: String) -> Option<Whole> {
         flow: st.engine.python.describe(&content).unwrap_or_else(|e| json!({ "steps": [], "error": e })),
         approved: l.approved(&id).map(|a| a.content).filter(|a| *a != content),
         file: l.file(&id),
+        ask_drive: st.sync.scripts.undecided(l, &id),
         script,
         content,
     })
@@ -267,6 +271,20 @@ pub fn sync_now(st: S) {
     st.sync.changed();
 }
 
+/// The code for the other computers. Only the main window shows it.
+#[tauri::command(async)]
+pub fn get_sync_code(app: AppHandle, window: tauri::Window) -> String {
+    if window.label() == windows::MAIN { google::code(&app) } else { String::new() }
+}
+#[tauri::command]
+pub async fn use_sync_code(app: AppHandle, code: String) -> Result<(), String> {
+    google::use_code(&app, &code).await
+}
+#[tauri::command]
+pub async fn restart_sync(app: AppHandle) -> Result<(), String> {
+    google::start_again(&app).await
+}
+
 /// The user starts the syncing: these scripts stay on this computer, the others may go.
 #[tauri::command(async)]
 pub fn choose_sync(app: AppHandle, st: S, stay: Vec<String>) -> Result<(), String> {
@@ -280,7 +298,7 @@ pub fn choose_sync(app: AppHandle, st: S, stay: Vec<String>) -> Result<(), Strin
 #[tauri::command(async)]
 pub fn set_local_only(app: AppHandle, st: S, id: String, on: bool) -> Result<(), String> {
     let mut p = st.engine.library.prefs(&id);
-    if p.local_only != on {
+    if p.local_only != on || st.sync.scripts.undecided(&st.engine.library, &id) {
         p.local_only = on;
         st.engine.library.set_prefs(&id, &p).map_err(|e| e.to_string())?;
         st.sync.scripts.local_only(&id, on);

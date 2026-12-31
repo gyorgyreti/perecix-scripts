@@ -80,6 +80,10 @@
     <MessageBar kind="warn"><b>{t('missingBar', missing.map((n) => n.name).join(', '))}</b> {t('missingAfter')}</MessageBar>
   {/if}
 
+  {#if s.ask_drive}
+    <div class="ask"><MessageBar>{t('askDrive')}{#snippet buttons()}<button class="btn small primary" onclick={() => api.localOnly(id, false)}>{t('askDriveYes')}</button><button class="btn small" onclick={() => api.localOnly(id, true)}>{t('askDriveNo')}</button>{/snippet}</MessageBar></div>
+  {/if}
+
   {#if s.has_inputs && can}
     <div class="box rows section"><div><span class="sign"><Icon name="list" /></span><span class="what"><b>{t('inputs')}</b><small>{t('inputsHint')}</small></span><button class="btn small" onclick={() => go(`start/${id}`)}>{t('open')}</button></div></div>
   {/if}
@@ -128,6 +132,9 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
     gap: 16px;
     align-items: start;
+  }
+  .ask {
+    margin-top: 8px;
   }
   .star.on {
     --star: currentColor;

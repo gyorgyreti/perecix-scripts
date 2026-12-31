@@ -7,6 +7,7 @@ pub mod meta;
 pub mod programs;
 pub mod python;
 pub mod run;
+pub mod seal;
 pub mod stats;
 pub mod sync;
 

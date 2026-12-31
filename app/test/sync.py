@@ -6,6 +6,7 @@ python app/test/sync.py target/debug/perecix-scripts.exe <python 3.13> [folder f
 import base64, hashlib, json, pathlib, tempfile, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import sealed
 from drive import App, script
 
 SCOPE = "https://www.googleapis.com/auth/drive.appdata"
@@ -14,7 +15,7 @@ MAIL = "minta@example.com"
 
 class Google:
     def __init__(self):
-        self.files, self.n, self.challenge, self.scopes, self.access, self.refused, self.asked = {}, 0, None, [f"openid email {SCOPE}"], 0, False, 0
+        self.files, self.n, self.challenge, self.scopes, self.access, self.refused, self.asked, self.code, self.gone = {}, 0, None, [f"openid email {SCOPE}"], 0, False, 0, "", []
         google = self
 
         class Answer(BaseHTTPRequestHandler):
@@ -56,17 +57,23 @@ class Google:
                 if url.path == "/files":
                     assert q["spaces"] == "appDataFolder" and "scripts.json" in q["q"]
                     return self.say(200, {"files": [{"id": i, "version": str(v)} for i, (v, _) in google.files.items()]})
+                if self.command == "DELETE":
+                    google.gone.append(id_)
+                    del google.files[id_]
+                    return self.say(204, b"")
+                if id_ not in google.files and self.command != "POST":
+                    return self.say(404, {})
                 if self.command == "GET":
                     return self.say(200, google.files[id_][1])
                 if self.command == "POST":
                     mark = b"--" + self.headers["Content-Type"].partition("boundary=")[2].encode()
                     meta, body = [p.partition(b"\r\n\r\n")[2].removesuffix(b"\r\n") for p in body.split(mark)[1:3]]
                     assert json.loads(meta)["parents"] == ["appDataFolder"]
-                    id_ = f"file{google.n}"
+                    id_ = f"file{google.n + 1}"
                 google.put(id_, body)
                 self.say(200, {"id": id_, "version": str(google.n)})
 
-            do_GET = do_POST = do_PATCH = do
+            do_GET = do_POST = do_PATCH = do_DELETE = do
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Answer)
         self.at = f"http://127.0.0.1:{self.server.server_port}"
@@ -77,20 +84,28 @@ class Google:
         self.files[id_] = self.n, body
 
     @property
-    def text(self):
+    def raw(self):
+        """What Drive sees."""
         return "".join(b.decode() for _, b in self.files.values())
 
     @property
+    def text(self):
+        """What the computers see with the code."""
+        if len(self.files) != 1 or not self.raw.startswith('{"format":2'):
+            return self.raw
+        return sealed.open_(self.code, self.raw)
+
+    @property
     def scripts(self):
-        return json.loads(self.text)["scripts"] if self.files else {}
+        return json.loads(self.text)["scripts"] if self.files and self.code else {}
 
     def change(self, **scripts):
         """What another computer does."""
         (id_, (_, body)), = self.files.items()
-        doc = json.loads(body)
+        doc = json.loads(sealed.open_(self.code, body))
         for name, source in scripts.items():
             doc["scripts"][name] = {"updated": int(time.time() * 1000) + 5, "source": source, "schema": ""}
-        self.put(id_, json.dumps(doc).encode())
+        self.put(id_, sealed.seal(self.code, json.dumps(doc)))
 
 
 def check(name):
@@ -124,6 +139,11 @@ def end(app):
     app.p.wait(15)
 
 
+def type_code(app, code):
+    app.js("(i => (i.value = " + json.dumps(code) + ", i.dispatchEvent(new Event('input', { bubbles: true })), 1))(document.querySelector('.code input'))")
+    app.click("Tovább")
+
+
 def approve(app, id_):
     app.call("approve_script", id=id_, content=app.call("get_script", id=id_)["content"], lock="", proposal=None)
 
@@ -142,6 +162,8 @@ def main():
         for id_, source in {"mentes": one("Mentés"), "rendezes": one("Rendezés"), "titkos": one("Titkos dolog")}.items():
             (files / f"{id_}.py").write_text(source, encoding="utf-8")
 
+        # 0.2.0 has left a readable one there.
+        google.put("old", json.dumps({"format": 1, "scripts": {"regi": {"updated": 5, "source": one("Régi dolog"), "schema": ""}}}).encode())
         app = start(first, google)
         try:
             approve(app, "mentes")
@@ -154,18 +176,42 @@ def main():
             assert "Bejelentkeztél" in follow(app, first), "asked again for the access to Drive"
             app.sees(MAIL, "Még semmi nem került fel", "Titkos dolog")
             time.sleep(2.5)
-            assert not google.asked and not google.files
+            assert not google.asked and list(google.files) == ["old"]
             app.shot("sync-choose")
             check("signing in, and nothing goes up before the user has chosen")
 
             app.js("(l => (l.querySelector('input').click(), 1))([...document.querySelectorAll('label')].find(l => l.innerText.startsWith('Titkos dolog')))")
             app.sees("Csak ezen a gépen")
             app.click("Szinkronizálás indítása")
-            app.until("the upload", lambda: set(google.scripts) == {"mentes", "rendezes"})
+            app.sees("Szinkronban, utoljára", "Kód a többi gépedhez")
+            google.code = app.call("get_sync_code")
+            assert set(google.scripts) == {"mentes", "rendezes", "regi"}
             assert "Titkos" not in google.text and "titkos" not in google.text
-            app.sees("Szinkronban, utoljára")
+            assert google.gone == ["old"] and standing(app, "regi") == "new"
+            assert not any(w in google.raw for w in ("mentes", "perecix", "source", "Rég", google.code)), google.raw
+            assert app.js("!document.body.innerText.includes('" + google.code + "')")
+            app.click("Megmutatás")
+            app.sees(google.code)
             app.shot("sync-on")
-            check("only what may go goes up")
+            app.click("Elrejtés")
+            check("only what may go goes up, encrypted, and the readable one of 0.2.0 is deleted")
+
+            app.call("new_script", name="Friss ötlet", content={"source": one("Friss ötlet"), "schema": ""})
+            app.go("script/friss-otlet")
+            app.sees("Felmehet a Google Drive-ra")
+            app.call("sync_now")
+            time.sleep(2.5)
+            assert "friss-otlet" not in google.scripts
+            app.shot("sync-ask")
+            app.go("settings/sync")
+            app.sees("Még nem döntöttél róla")
+            app.go("script/friss-otlet")
+            app.click("Felmehet")
+            app.until("it goes up", lambda: "friss-otlet" in google.scripts)
+            app.until("the question is gone", lambda: app.js("!document.body.innerText.includes('Felmehet a Google')"))
+            app.call("delete_script", id="friss-otlet")
+            app.go("settings/sync")
+            check("a new script goes up only after the user has said so")
 
             google.change(mentes=one("Mentés", "2"), masik=one("Másik gépről"))
             app.click("Szinkronizálás most")
@@ -202,9 +248,19 @@ def main():
             follow(app, second)
             app.sees("Még semmi nem került fel")
             app.click("Szinkronizálás indítása")
+            app.sees("Írd be a kódot")
+            assert not app.call("list_scripts") and not app.call("get_sync_code")
+            app.shot("sync-code")
+            type_code(app, google.code[:-1] + ("0" if google.code[-1] != "0" else "1"))
+            app.sees("Ez a kód elírás")
+            type_code(app, "3JNW-7M8R-ZGQ8-ZPX8-EKBD-M1HZ-FTCC")
+            app.sees("Ez egy másik kód")
+            before = google.raw
+            type_code(app, google.code.lower().replace("-", " "))
             app.until("the scripts", lambda: standing(app, "mentes") == "new")
-            assert [s["id"] for s in app.call("list_scripts")] == ["mentes"]
-            check("another computer gets them, not approved")
+            app.sees("Szinkronban, utoljára")
+            assert [s["id"] for s in app.call("list_scripts")] == ["mentes", "regi"] and google.raw == before
+            check("another computer gets them with the code, not approved")
 
             google.refused, google.access = True, google.access + 1
             app.click("Szinkronizálás most")
@@ -218,8 +274,23 @@ def main():
             app.shot("sync-dark-en")
             app.click("Sign out")
             app.sees("Sign in with Google")
-            assert standing(app, "mentes") == "new" and "Mentés" in google.text and not (second / "own" / "trial-keychain").exists()
+            assert standing(app, "mentes") == "new" and "Mentés" in google.text and not list((second / "own").glob("trial-*"))
             check("signing in again when it is refused, and signing out")
+
+            app.click("Sign in with Google")
+            follow(app, second)
+            app.click("Start syncing")
+            app.sees("None of your computers has the code?")
+            app.click("Start again")
+            app.sees("deleted for good")
+            app.shot("sync-again-en")
+            app.js("([...document.querySelectorAll('dialog button')].at(-1).click(), 1)")
+            app.sees("In sync, last time")
+            new = app.call("get_sync_code")
+            assert new != google.code and len(google.files) == 1
+            google.code = new
+            assert {"mentes", "regi"} <= set(google.scripts)
+            check("starting again when the code is lost")
             assert not app.js("wrong"), app.js("wrong")
         finally:
             end(app)

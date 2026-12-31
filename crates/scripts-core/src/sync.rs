@@ -1,4 +1,5 @@
-//! Merging the scripts with the `scripts.json` on Drive (format 1). For each script the newer content wins. Only the
+//! Merging the scripts with the `scripts.json` on Drive. It is encrypted (format 2, see `seal`); 0.2.0 still wrote it
+//! readable (format 1), which is read once, and then deleted. 0.2.0 leaves the encrypted one alone and asks for an update. For each script the newer content wins. Only the
 //! content travels: what is approved, the settings, the runs and the statistics stay on the computer, so what arrives
 //! can't run until the user has approved it here too.
 
@@ -11,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::library::{valid_id, Content, Library};
+use crate::seal::{self, File, Key};
 use crate::{now_ms, read_json, write_json};
 
 pub const FILE_NAME: &str = "scripts.json";
@@ -104,10 +106,18 @@ struct State {
     account: String,
     /// The user has seen the list of the scripts, and said which ones may go.
     chosen: bool,
+    /// The scripts that may go. The user is asked about each new one. `None`: from 0.2.0, which did not ask.
+    may: Option<BTreeSet<String>>,
     folder: PathBuf,
     version: Option<String>,
     known: BTreeMap<String, Known>,
     gone: BTreeMap<String, (Gone, u64)>,
+}
+
+impl State {
+    fn may(&mut self) -> &mut BTreeSet<String> {
+        self.may.get_or_insert_with(|| self.known.keys().cloned().collect())
+    }
 }
 
 /// What this computer remembers of the syncing, in a file that only the app writes.
@@ -140,6 +150,10 @@ pub enum Failed<E> {
     Drive(E),
     /// What is on Drive was written by a newer version, or it is damaged: it is left alone.
     Unreadable,
+    /// It is encrypted with a key that is not here: the user has to type its code.
+    Closed,
+    /// There is no key yet, and nothing encrypted: one can be made.
+    NoKey,
     /// The scripts' own folder can't be read or written.
     Folder,
 }
@@ -162,7 +176,9 @@ enum Do {
 impl Sync {
     pub fn new(own: &Path) -> Self {
         let file = own.join("sync.json");
-        Self { state: Mutex::new(read_json(&file).unwrap_or_default()), file, dirty: AtomicBool::new(true) }
+        let mut state: State = read_json(&file).unwrap_or_default();
+        state.may();
+        Self { state: Mutex::new(state), file, dirty: AtomicBool::new(true) }
     }
 
     fn save(&self, s: &State) {
@@ -199,9 +215,16 @@ impl Sync {
         }
         let mut s = self.state.lock();
         s.chosen = true;
+        s.may = Some(library.ids().into_iter().filter(|id| !stay.contains(id)).collect());
         self.save(&s);
         self.dirty.store(true, Ordering::SeqCst);
         Ok(())
+    }
+
+    /// The user has not said yet whether it may go. Until then it stays here.
+    pub fn undecided(&self, library: &Library, id: &str) -> bool {
+        let mut s = self.state.lock();
+        s.chosen && !s.may().contains(id) && !library.prefs(id).local_only
     }
 
     /// The user has deleted it in the app. A file that is only missing comes back from Drive.
@@ -216,6 +239,7 @@ impl Sync {
         }
         let mut s = self.state.lock();
         s.gone.remove(id);
+        s.may().insert(id.into());
         // Newer than its withdrawal.
         s.known.insert(id.into(), Known { hash: String::new(), updated: now_ms() });
         self.save(&s);
@@ -224,11 +248,12 @@ impl Sync {
 
     fn gone(&self, id: &str, how: Gone) {
         let mut s = self.state.lock();
+        s.may().remove(id);
         if let Some(k) = s.known.remove(id) {
             s.gone.insert(id.into(), (how, now_ms().max(k.updated + 1)));
-            self.save(&s);
             self.dirty.store(true, Ordering::SeqCst);
         }
+        self.save(&s);
     }
 
     /// The scripts of this computer that may go, and what is gone from here.
@@ -242,7 +267,7 @@ impl Sync {
         let mut out: BTreeMap<String, Entry> = s.gone.iter().map(|(id, (how, at))| (id.clone(), Entry { updated: *at, gone: Some(how.clone()), content: None })).collect();
         for id in library.ids() {
             let Some(c) = library.content(&id).filter(|c| c.source.len() <= MOST && c.schema.len() <= MOST) else { continue };
-            if library.prefs(&id).local_only {
+            if library.prefs(&id).local_only || !s.may().contains(&id) {
                 continue;
             }
             let changed = [library.file(&id), library.schema_file(&id)].iter().filter_map(|f| f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).max().unwrap_or(0).min(now_ms());
@@ -284,31 +309,58 @@ impl Sync {
         Ok(true)
     }
 
+    /// The code is lost: what is on Drive is deleted, and the next round puts up what is here, with a new key.
+    pub async fn start_again<D: Drive>(&self, drive: &D) -> Result<(), D::Error> {
+        for f in drive.list().await? {
+            drive.delete(&f.id).await?;
+        }
+        self.forget_version();
+        self.dirty.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
     /// One round. After an error everything is as it was, and it can be tried again.
-    pub async fn round<D: Drive>(&self, drive: &D, library: &Library) -> Result<Outcome, Failed<D::Error>> {
+    pub async fn round<D: Drive>(&self, drive: &D, library: &Library, key: Option<&Key>) -> Result<Outcome, Failed<D::Error>> {
         let files = drive.list().await.map_err(Failed::Drive)?;
         let unchanged = files.len() == 1 && files[0].version.is_some() && files[0].version == self.state.lock().version;
         if unchanged && !self.dirty.load(Ordering::SeqCst) {
             return Ok(Outcome::default());
         }
         self.dirty.store(false, Ordering::SeqCst);
-        let r = self.merge(drive, library, &files).await;
+        let r = self.merge(drive, library, &files, key).await;
         if r.is_err() {
             self.dirty.store(true, Ordering::SeqCst);
         }
         r
     }
 
-    async fn merge<D: Drive>(&self, drive: &D, library: &Library, files: &[RemoteFile]) -> Result<Outcome, Failed<D::Error>> {
-        let mut remote = Doc::default();
+    async fn merge<D: Drive>(&self, drive: &D, library: &Library, files: &[RemoteFile], key: Option<&Key>) -> Result<Outcome, Failed<D::Error>> {
+        let (mut remote, mut plain, mut sealed) = (Doc::default(), vec![], None);
         for f in files {
-            remote.join(Doc::parse(&drive.download(&f.id).await.map_err(Failed::Drive)?).ok_or(Failed::Unreadable)?);
+            let bytes = drive.download(&f.id).await.map_err(Failed::Drive)?;
+            match seal::read(&bytes, key) {
+                File::Unknown => return Err(Failed::Unreadable),
+                File::Plain => plain.push(Doc::parse(&bytes).ok_or(Failed::Unreadable)?),
+                // If two computers made one at the same time, the first of them counts. What the other one put up is
+                // on that computer, and goes up again when its user has typed the code.
+                File::Closed if sealed.is_none() => return Err(Failed::Closed),
+                File::Closed => {}
+                File::Open(b) => {
+                    remote.join(Doc::parse(&b).ok_or(Failed::Unreadable)?);
+                    sealed.get_or_insert(f);
+                }
+            }
+        }
+        let key = key.ok_or(Failed::NoKey)?;
+        // Once it is encrypted, a readable one is only deleted: what 0.2.0 wrote in it is on that computer too.
+        if sealed.is_none() {
+            plain.into_iter().for_each(|d| remote.join(d));
         }
         let local = self.local(library).map_err(|_| Failed::Folder)?;
         let oldest = now_ms().saturating_sub(REMEMBER_MS);
         let gone = self.state.lock().gone.clone();
         let mut out = Outcome::default();
-        let mut upload = files.len() != 1;
+        let mut upload = sealed.is_none() || files.len() != 1;
 
         let ids: BTreeSet<String> = local.keys().chain(remote.scripts.keys()).cloned().collect();
         for id in ids {
@@ -336,7 +388,7 @@ impl Sync {
                 };
                 let had = library.content(&id).is_some();
                 // Kept off Drive here: what the others have is none of our business.
-                if library.prefs(&id).local_only {
+                if library.prefs(&id).local_only || (had && !self.state.lock().may().contains(&id)) {
                     continue;
                 }
                 match self.take(library, &id, mine.filter(|m| m.gone.is_none()), what) {
@@ -361,10 +413,12 @@ impl Sync {
             match (&win.gone, &win.content) {
                 (Some(how), _) => {
                     s.known.remove(&id);
+                    s.may().remove(&id);
                     s.gone.insert(id, (how.clone(), win.updated));
                 }
                 (None, Some(c)) => {
                     s.gone.remove(&id);
+                    s.may().insert(id.clone());
                     s.known.insert(id, Known { hash: c.hash(), updated: win.updated });
                 }
                 (None, None) => {}
@@ -375,11 +429,13 @@ impl Sync {
         upload |= remote.scripts.len() != count;
 
         let version = if upload {
-            let f = drive.upload(files.first().map(|f| f.id.as_str()), remote.bytes()).await;
+            // The readable one is not written over but deleted, because Drive keeps the earlier forms of a file.
+            let f = drive.upload(sealed.map(|f| f.id.as_str()), key.seal(&remote.bytes())).await;
             // What was agreed on is remembered, but it is not on Drive yet.
             let f = f.inspect_err(|_| self.forget_version()).map_err(Failed::Drive)?;
-            for extra in files.iter().skip(1) {
-                drive.delete(&extra.id).await.map_err(Failed::Drive)?;
+            for extra in files.iter().filter(|e| sealed.is_none_or(|s| s.id != e.id)) {
+                let r = drive.delete(&extra.id).await;
+                r.inspect_err(|_| self.forget_version()).map_err(Failed::Drive)?;
             }
             out.there = true;
             f.version

@@ -75,7 +75,8 @@ On a Mac (macOS 14 or newer, Apple chip or Intel):
   too: the command is `perecix-scripts-mcp.exe` in the app's folder, on a Mac
   `/Applications/Perecix Scripts.app/Contents/MacOS/perecix-scripts-mcp`.
 - **The same scripts on all your computers:** Settings → Sync signs in with Google, and keeps the scripts in a hidden folder of your
-  own Drive. You choose which ones go up. What arrives runs only after you approve it on that computer too; approvals, runs
+  own Drive, encrypted, so that Google can't read them either. Your other computer asks once for the code that this one shows. If no
+  computer has the code any more, you can start again with what is on the computer. You choose which ones go up, and the app asks about each new one. What arrives runs only after you approve it on that computer too; approvals, runs
   and statistics stay where they were made.
 - **The tab** at the edge of the screen starts your favourites, and the small bar at the top tells when it is your turn.
 
@@ -94,7 +95,7 @@ npm run installer        # the installer for Windows; downloads uv, checked by i
 
 `PERECIX_TEST_PYTHON` names a Python 3.13 for the tests, `PERECIX_TEST_UV` a uv for the one about packages. The feature `drive` makes an app without administrator rights,
 with its own empty folder, that can be operated from outside: `app/test/drive.py` tries every page with made-up scripts,
-`app/test/sync.py` the sync with a made-up Google. A build signs in with the Google client in the environment variable
+`app/test/sync.py` the sync with a made-up Google; `app/test/sealed.py` opens what went up with its own code (the form of the file: `crates/scripts-core/src/seal.rs`). A build signs in with the Google client in the environment variable
 `GOOGLE_CLIENT_JSON` (a desktop client's JSON); without it the app works, but can't sync.
 
 Releases go through Perecix Deploy. It runs `.github/scripts/build-here-windows.sh` on our own PC and
