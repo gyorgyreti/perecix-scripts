@@ -4,7 +4,8 @@
 # (.github/scripts/mac-trial.sh). No signing key is needed here. The installer is only made here, never started.
 # Never run it on someone else's pull request: it runs what is in it.
 #
-# Everything it needs is in ~/.perecix-build (PERECIX_BUILD to change it): rustup and cargo; and Node, jq and Python 3.13.
+# Everything it needs is in ~/.perecix-build (PERECIX_BUILD to change it): rustup, cargo and google_client.json; and Node,
+# jq and Python 3.13.
 set -euo pipefail
 [ "$(uname)" = Darwin ] || { echo "Only on a Mac; on Windows it is build-here-windows.sh."; exit 1; }
 [ "$*" = --no-hand ] || { echo "Only with --no-hand: handing over is the work of Perecix Deploy."; exit 2; }
@@ -15,13 +16,14 @@ T=${PERECIX_BUILD:-$HOME/.perecix-build}; W=$T/$name; mkdir -p "$W"
 began=$SECONDS
 say() { printf '%4d s  %s\n' $((SECONDS - began)) "$*"; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit first: the files have to come from a commit."; exit 1; }
-for f in rustup cargo/bin/cargo; do [ -e "$T/$f" ] || { echo "$T/$f is missing."; exit 1; }; done
+for f in rustup cargo/bin/cargo google_client.json; do [ -e "$T/$f" ] || { echo "$T/$f is missing."; exit 1; }; done
 export RUSTUP_HOME=$T/rustup CARGO_HOME=$T/cargo npm_config_cache=$T/npm CI=true PYTHONUTF8=1
 for n in $(ls -d "$HOME"/.nvm/versions/node/v* 2> /dev/null | sort -V | tail -1); do PATH=$n/bin:$PATH; done  # the newest one
 PATH=$T/cargo/bin:$PATH:/opt/homebrew/bin
 # The scripts need Python 3.13: the tests run with one like theirs.
 PERECIX_TEST_PYTHON=$(python3.13 -c 'import sys; print(sys.executable)') || { echo "Python 3.13 is missing."; exit 1; }
 export PERECIX_TEST_PYTHON
+GOOGLE_CLIENT_JSON=$(cat "$T/google_client.json"); export GOOGLE_CLIENT_JSON
 
 commit=$(git rev-parse HEAD)
 trap '[ "$(readlink "$T/running" 2> /dev/null)" != $$ ] || rm -f "$T/running"' EXIT
