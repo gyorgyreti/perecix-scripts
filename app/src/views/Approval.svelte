@@ -4,6 +4,7 @@
   import EmptyState from 'perecix-common/EmptyState.svelte';
   import MessageBar from 'perecix-common/MessageBar.svelte';
   import { api, errText, type Content, type Looked, type StartError, type Whole } from '../lib/api';
+  import Back from '../lib/Back.svelte';
   import Diff from '../lib/Diff.svelte';
   import { when, whyNot } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
@@ -82,6 +83,7 @@
 {#if gone}
   <EmptyState text={t('emptyApproval')} />
 {:else if content && looked}
+  <Back text={t('back')} onclick={() => go(kind === 'proposal' ? 'approval' : `script/${script}`)} />
   <div class="head">
     <div>
       <h1>{looked.meta?.name ?? script}</h1>

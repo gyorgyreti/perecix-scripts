@@ -393,6 +393,8 @@ def main():
             app.click("Mentés")
             app.sees("Elmentve és jóváhagyva.")
             app.until("it is approved", lambda: app.call("get_script", id="clean")["standing"] == "approved")
+            app.click("Vissza")
+            app.sees("Szerkesztés", "Lépések")
             app.go("edit/release")
             app.click("Bemenetek")
             app.sees("Érvényes séma", "Az űrlap", "Próbahely")

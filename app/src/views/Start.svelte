@@ -2,6 +2,7 @@
   // The inputs of a script, filled in before it starts.
   import MessageBar from 'perecix-common/MessageBar.svelte';
   import { api, type StartError, type Values, type Whole } from '../lib/api';
+  import Back from '../lib/Back.svelte';
   import Field from '../lib/Field.svelte';
   import { whyNot } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
@@ -63,7 +64,7 @@
 </script>
 
 {#if s}
-  <button class="back" onclick={() => go(`script/${id}`)}><Icon name="back" size={14} />{s.meta.name}</button>
+  <Back text={s.meta.name} onclick={() => go(`script/${id}`)} />
   <div class="head">
     <div><h1>{t('startOf', s.meta.name)}</h1><p>{t('startHint')}</p></div>
     {#if s.prefs.last_inputs}<button class="btn" onclick={() => change(structuredClone(s!.prefs.last_inputs!))}><Icon name="clock" />{t('lastValues')}</button>{/if}
@@ -87,19 +88,6 @@
 <style>
   form {
     margin-top: 14px;
-  }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    font-size: 13px;
-  }
-  .back:hover {
-    color: var(--text);
   }
   .pad {
     padding: 16px;

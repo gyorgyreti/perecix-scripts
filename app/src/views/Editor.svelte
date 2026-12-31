@@ -4,6 +4,7 @@
   import Dialog from 'perecix-common/Dialog.svelte';
   import MessageBar from 'perecix-common/MessageBar.svelte';
   import { api, errText, type Content, type Json, type Looked, type Prefs, type StartError, type Whole } from '../lib/api';
+  import Back from '../lib/Back.svelte';
   import Code from '../lib/Code.svelte';
   import { data } from '../lib/data.svelte';
   import Field from '../lib/Field.svelte';
@@ -122,6 +123,7 @@
 <svelte:window onkeydown={(e) => e.ctrlKey && e.key === 's' && (e.preventDefault(), dirty && !busy && save())} />
 
 {#if s}
+  <Back text={t('back')} onclick={() => go(`script/${id}`)} />
   <div class="head">
     <div><h1>{meta?.name ?? s.meta.name}</h1><p>{id}{page === 'code' ? '.py' : '.schema.json'} · {t('version', meta?.version ?? s.meta.version)}</p></div>
     <div class="segments" role="tablist">
