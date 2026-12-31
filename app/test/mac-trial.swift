@@ -4,6 +4,7 @@
 //   trial click <process> <text>     the button (or check box) whose text begins with this; "=text": is exactly this
 //   trial why <process>              after a paste that got lost: what is on the clipboard, and which way of pasting works in the
 //                                    window of the trial (its own log, <file>.log, has the keys it has got)
+//   trial free                       whether no key is held, as far as the system knows
 //   trial windows <process>          the layer and the size of what is on the screen
 import AppKit
 import ApplicationServices
@@ -177,6 +178,10 @@ case "click":
     exit(click(pid_t(args[2])!, args[3]) ? 0 : 1)
 case "why":
     why(pid_t(args[2])!)
+case "free":
+    let held = CGEventSource.flagsState(.hidSystemState).intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl, .maskSecondaryFn, .maskNumericPad])
+    print("held: \(String(held.rawValue, radix: 16))")
+    exit(held.isEmpty ? 0 : 1)
 case "windows":
     let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
     for w in all where w["kCGWindowOwnerPID"] as? Int == Int(args[2]) { print(w["kCGWindowLayer"]!, w["kCGWindowBounds"]!) }

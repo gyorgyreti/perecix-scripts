@@ -40,6 +40,13 @@ from perecix import clipboard, result, step, ui
 
 with step("Writing"):
     w = ui.window("Perecix trial window")
+    # A Cmd key after an arrow, and one after Delete: these have marks of their own, which must not stay on.
+    w.field("Name").type("to be deleted")
+    w.press("Left")
+    w.press("Cmd+A")
+    w.press("Delete")
+    if w.field("Name").text:
+        raise ValueError("Cmd+A did not choose all of it")
     w.field("Name").type("Árvíztűrő 12")
     clipboard.set("pasted űrlap")
     w.field("Other").clear().paste()
@@ -75,6 +82,7 @@ press "=Start"   # the list beside it has "Start: <name>" for each script
 lost() { screencapture -x screenshots/lost.png || true; cat "$OUT.log" || true; "$T" why $form || true; fail "$1"; }
 until_ 60 test -s "$OUT" || lost "the script has not done its work"
 [ "$(cat "$OUT")" = "Árvíztűrő 12|pasted űrlap" ] || lost "the script has written: $(cat "$OUT")"
+"$T" free || lost "a key has stayed held"
 sleep 2
 screencapture -x screenshots/3-done.png || true
 kill $form

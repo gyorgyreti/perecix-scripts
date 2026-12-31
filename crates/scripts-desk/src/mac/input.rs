@@ -14,6 +14,9 @@ const DELETE: u16 = 117;
 pub const ENTER: u16 = 36;
 pub const TAB: u16 = 48;
 
+/// F1, F2…
+const F: [u16; 20] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90];
+
 const HELD: [(u16, CGEventFlags); 4] = [(COMMAND, CGEventFlags::MaskCommand), (SHIFT, CGEventFlags::MaskShift), (OPTION, CGEventFlags::MaskAlternate), (CONTROL, CGEventFlags::MaskControl)];
 
 fn failed() -> ActError {
@@ -108,7 +111,6 @@ pub fn parse(keys: &str) -> Result<Vec<u16>, ActError> {
             "down" => 125,
             "up" => 126,
             f if f.len() > 1 && f.starts_with('f') => {
-                const F: [u16; 20] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90];
                 *f[1..].parse::<usize>().ok().and_then(|n| F.get(n.checked_sub(1)?)).ok_or_else(|| unknown(p))?
             }
             c if c.chars().count() == 1 => {
@@ -125,25 +127,43 @@ pub fn parse(keys: &str) -> Result<Vec<u16>, ActError> {
     Ok(out)
 }
 
-pub fn press(keys: &[u16]) -> Result<(), ActError> {
-    let mut held = CGEventFlags(0);
-    let mut one = |code: u16, down: bool| -> Result<(), ActError> {
-        let e = key(code, down)?;
-        match HELD.iter().find(|h| h.0 == code) {
-            Some((_, f)) => held = CGEventFlags(if down { held.0 | f.0 } else { held.0 & !f.0 }),
-            // The arrows and the F keys have marks of their own, which are in the event already.
-            None => {}
+/// The marks a real keyboard puts on these keys by itself, besides the held ones.
+fn own_marks(code: u16) -> u64 {
+    match code {
+        123..=126 => CGEventFlags::MaskSecondaryFn.0 | CGEventFlags::MaskNumericPad.0,
+        115 | 116 | DELETE | 119 | 121 => CGEventFlags::MaskSecondaryFn.0,
+        _ if F.contains(&code) => CGEventFlags::MaskSecondaryFn.0,
+        _ => 0,
+    }
+}
+
+/// What is sent for these keys: which one, whether it goes down, and with what marks. A new event of the system begins with what
+/// is held at that moment, also by an earlier one of ours, so every mark is given here. Letting go has only the held ones: Fn
+/// would stay on, and `Cmd+V` after a Delete would be `Cmd+Fn+V`.
+fn strokes(keys: &[u16]) -> Vec<(u16, bool, u64)> {
+    let mut held = 0;
+    let all = keys.iter().map(|k| (*k, true)).chain(keys.iter().rev().map(|k| (*k, false)));
+    all.map(|(code, down)| {
+        if let Some((_, f)) = HELD.iter().find(|h| h.0 == code) {
+            held = if down { held | f.0 } else { held & !f.0 };
         }
-        let own = CGEvent::flags(Some(&e)).0 & (CGEventFlags::MaskNumericPad.0 | CGEventFlags::MaskSecondaryFn.0);
-        CGEvent::set_flags(Some(&e), CGEventFlags(held.0 | own));
+        (code, down, if down { held | own_marks(code) } else { held })
+    })
+    .collect()
+}
+
+pub fn press(keys: &[u16]) -> Result<(), ActError> {
+    let one = |code: u16, down: bool, marks: u64| -> Result<(), ActError> {
+        let e = key(code, down)?;
+        CGEvent::set_flags(Some(&e), CGEventFlags(marks));
         send(&e);
         std::thread::sleep(Duration::from_millis(15));
         Ok(())
     };
     let mut result = Ok(());
-    for (code, down) in keys.iter().map(|k| (*k, true)).chain(keys.iter().rev().map(|k| (*k, false))) {
+    for (code, down, marks) in strokes(keys) {
         // What is down has to come up, even if there was an error.
-        result = one(code, down).and(result);
+        result = one(code, down, marks).and(result);
     }
     std::thread::sleep(Duration::from_millis(30));
     result
@@ -176,6 +196,27 @@ pub fn letter(c: char, key_of: Option<(u16, bool)>) -> Result<(), ActError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_key_has_its_own_marks_only() {
+        let (cmd, shift, num, fun) = (0x10_0000, 0x2_0000, 0x20_0000, 0x80_0000);
+        assert_eq!(strokes(&[DELETE]), [(DELETE, true, fun), (DELETE, false, 0)]);
+        assert_eq!(strokes(&[COMMAND, 9]), [(COMMAND, true, cmd), (9, true, cmd), (9, false, cmd), (COMMAND, false, 0)]);
+        assert_eq!(strokes(&[COMMAND, SHIFT, 124]), [(COMMAND, true, cmd), (SHIFT, true, cmd | shift), (124, true, cmd | shift | num | fun), (124, false, cmd | shift), (SHIFT, false, cmd), (COMMAND, false, 0)]);
+        for code in 0..=127 {
+            let own = match code {
+                123..=126 => num | fun,
+                115 | 116 | 117 | 119 | 121 => fun,
+                _ if F.contains(&code) => fun,
+                _ => 0,
+            };
+            assert_eq!(own_marks(code), own, "{code}");
+        }
+        // Nothing stays held after any of them.
+        for keys in ["F5", "Home", "Left", "Enter", "Ctrl+Option+Delete", "Cmd+Shift+PageDown"] {
+            assert_eq!(strokes(&parse(keys).unwrap()).last().unwrap().2, 0, "{keys}");
+        }
+    }
 
     #[test]
     fn keys() {
