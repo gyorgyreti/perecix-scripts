@@ -7,8 +7,11 @@ export PYTHONUTF8=1
 cargo test --workspace --features perecix-scripts/drive
 (cd python/tests && "$PERECIX_TEST_PYTHON" -m unittest)
 cargo build -p scripts-mcp -p perecix-scripts --features perecix-scripts/drive,tauri/custom-protocol
+hidden() {
+  local log; log=$(mktemp)
+  "$PERECIX_TEST_PYTHON" app/test/hidden.py "$(cygpath -m "$log")" "$@" || { cat "$log"; exit 1; }
+  cat "$log"
+}
+hidden cargo test -p scripts-desk -- --ignored
 target=$(cygpath -m "${CARGO_TARGET_DIR:-target}")
-log=$(mktemp)
-"$PERECIX_TEST_PYTHON" app/test/hidden.py "$(cygpath -m "$log")" "$PERECIX_TEST_PYTHON" app/test/drive.py "$target/debug/perecix-scripts.exe" "$PERECIX_TEST_PYTHON" ||
-  { cat "$log"; exit 1; }
-cat "$log"
+hidden "$PERECIX_TEST_PYTHON" app/test/drive.py "$target/debug/perecix-scripts.exe" "$PERECIX_TEST_PYTHON"

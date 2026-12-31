@@ -3,7 +3,9 @@
 use scripts_core::engine::ActError;
 use windows::core::Interface;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, BM_CLICK};
 
 use crate::win::{self, Win};
 
@@ -112,12 +114,34 @@ impl Thing {
     fn pattern<T: Interface>(&self, id: UIA_PATTERN_ID) -> Option<T> {
         unsafe { self.e.GetCurrentPatternAs::<T>(id) }.ok()
     }
+    /// Presses a classic button without the mouse, and without waiting for what it does. While an `invoke` waits, nothing can
+    /// be read in that program: neither the question the button has opened, nor its window for a password.
+    pub fn press(&self) -> bool {
+        let Ok(h) = (unsafe { self.e.CurrentNativeWindowHandle() }) else { return false };
+        if h.is_invalid() || !Win(h.0 as isize).class().to_lowercase().contains("button") {
+            return false;
+        }
+        unsafe { PostMessageW(Some(h), BM_CLICK, WPARAM(0), LPARAM(0)) }.is_ok()
+    }
+    /// The programs whose `invoke` is known to wait.
+    pub fn waits(&self) -> bool {
+        unsafe { self.e.CurrentFrameworkId() }.is_ok_and(|f| ["WinForm", "Win32"].contains(&f.to_string().as_str()))
+    }
     /// Presses it without the mouse, if it can be.
     pub fn invoke(&self) -> bool {
-        if let Some(p) = self.pattern::<IUIAutomationInvokePattern>(UIA_InvokePatternId) {
-            return unsafe { p.Invoke() }.is_ok();
-        }
-        false
+        // Of the multithreaded apartment (`win::com`), so it can be called from any of its threads.
+        struct Pattern(IUIAutomationInvokePattern);
+        unsafe impl Send for Pattern {}
+        let Some(p) = self.pattern(UIA_InvokePatternId).map(Pattern) else { return false };
+        let (done, end) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let p = p;
+            win::com();
+            let _ = done.send(unsafe { p.0.Invoke() }.is_ok());
+        });
+        // Many programs answer only when what the button has opened, such as a question, is closed again. So no answer
+        // means that it has been pressed.
+        end.recv_timeout(std::time::Duration::from_secs(1)).unwrap_or(true)
     }
     pub fn default_action(&self) -> bool {
         self.invoke() || self.pattern::<IUIAutomationLegacyIAccessiblePattern>(UIA_LegacyIAccessiblePatternId).is_some_and(|p| unsafe { p.DoDefaultAction() }.is_ok())
@@ -154,6 +178,47 @@ impl Thing {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[track_caller]
+    fn until<T>(f: impl Fn() -> Option<T>) -> T {
+        let start = Instant::now();
+        loop {
+            if let Some(t) = f() {
+                return t;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "it has not happened");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// It opens a window, so it is run on a desktop that is not shown: .github/scripts/tests-windows.sh
+    #[test]
+    #[ignore]
+    fn a_button_that_asks_something_is_pressed_too() {
+        let form = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{Text='Perecix button test'}; \
+            $b = New-Object Windows.Forms.Button -Property @{Text='Ask'}; $f.Controls.Add($b); \
+            $b.Add_Click({ [void][Windows.Forms.MessageBox]::Show($f, 'Sure?', 'Question', 'OKCancel'); $f.Text = 'Perecix button test: answered' }); [void]$f.ShowDialog()";
+        let mut p = std::process::Command::new("powershell").args(["-NoProfile", "-Command", form]).spawn().unwrap();
+        let r = std::panic::catch_unwind(|| {
+            let uia = Uia::new().unwrap();
+            let w = until(|| win::find("Perecix button test"));
+            let ask = until(|| uia.find(w, "button", Some("Ask")).ok()?);
+            let start = Instant::now();
+            assert!(ask.waits() && ask.press());
+            assert!(start.elapsed() < Duration::from_secs(3), "it waited for the answer");
+            // What it has opened can be used at once.
+            let ok = until(|| uia.find(w, "button", Some("OK")).ok()?);
+            assert!(ok.press());
+            assert!(start.elapsed() < Duration::from_secs(10), "the question could be answered only after {:?}", start.elapsed());
+            until(|| w.title().contains("answered").then_some(()));
+        });
+        let _ = p.kill();
+        let _ = p.wait();
+        r.unwrap();
+    }
+
     #[test]
     fn names() {
         assert_eq!(super::plain(" &Save  as… "), "save as");

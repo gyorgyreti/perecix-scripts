@@ -210,8 +210,12 @@ impl Desk {
                 self.take(act)?;
                 t.show();
                 // A button can be pressed even if something is in front of it.
-                if !(what == "click" && kind == "button" && t.invoke()) {
-                    self.click(w, &t, if what == "click" { 1 } else { 2 })?;
+                let (once, button) = (what == "click", what == "click" && kind == "button");
+                if !(button && (t.press() || !t.waits() && t.invoke())) {
+                    let r = self.click(w, &t, if once { 1 } else { 2 });
+                    if r.is_err() && !(button && t.invoke()) {
+                        return r.map(|_| Value::Null);
+                    }
                 }
             }
             "clear" | "type" | "paste" => {
