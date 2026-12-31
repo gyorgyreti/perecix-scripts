@@ -3,12 +3,15 @@ run, an AI takes its turns through the real MCP program, and pictures are made o
 
 cargo build -p scripts-mcp -p perecix-scripts --features perecix-scripts/drive,tauri/custom-protocol
 python app/test/drive.py target/debug/perecix-scripts.exe <python 3.13> [folder for the pictures]
+python app/test/drive.py target/debug/perecix-scripts.exe --uv <uv.exe>     its own Python, downloaded, and a script with a package
 """
 import base64, json, os, pathlib, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 
 EXE, PYTHON, SHOTS = [*sys.argv[1:], None, None][:3]
 MCP = pathlib.Path(EXE).with_name("perecix-scripts-mcp.exe")
 PIPE = rf"\\.\pipe\perecix-scripts-trial-{os.getpid()}"
+
+NAME = "Trial AI"      # of the AI program
 
 HEAD = '''# /// script
 # requires-python = ">=3.13"
@@ -144,7 +147,7 @@ class App:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        env = {**os.environ, "PERECIX_SCRIPTS_DATA": str(folder), "PERECIX_SCRIPTS_PYTHON": PYTHON, "PERECIX_SCRIPTS_PIPE": PIPE, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}"}
+        env = {**os.environ, "PERECIX_SCRIPTS_DATA": str(folder), **({"PERECIX_SCRIPTS_UV": SHOTS} if PYTHON == "--uv" else {"PERECIX_SCRIPTS_PYTHON": PYTHON}), "PERECIX_SCRIPTS_PIPE": PIPE, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}"}
         self.p = subprocess.Popen([EXE], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.pictures = Pictures(port)
         self.answers, self.lock = [], threading.Condition()
@@ -203,7 +206,7 @@ class App:
         raise AssertionError(f"never happened: {what}; the page: {self.text()}; its errors: {self.js('window.wrong')}")
 
     def shot(self, name, window="main"):
-        if SHOTS:
+        if SHOTS and PYTHON != "--uv":
             time.sleep(.4)
             r = self.pictures.ask(window, "Page.captureScreenshot", format="png")
             pathlib.Path(SHOTS, f"{name}.png").write_bytes(base64.b64decode(r["data"]))
@@ -215,7 +218,7 @@ class Ai:
     def __init__(self):
         self.p = subprocess.Popen([str(MCP)], env={**os.environ, "PERECIX_SCRIPTS_PIPE": PIPE}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.n = 0
-        self.ask("initialize", protocolVersion="2025-11-25", capabilities={}, clientInfo={"name": "Trial AI", "version": "1"})
+        self.ask("initialize", protocolVersion="2025-11-25", capabilities={}, clientInfo={"name": NAME, "version": "1"})
 
     def ask(self, method, **params):
         self.n += 1
@@ -433,4 +436,37 @@ def main():
                 app.p.kill()
 
 
-main()
+def with_uv():
+    """What the installed app does at its first start, then a script that needs a package (six: MIT, 11 kB)."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        folder = pathlib.Path(tmp).resolve()
+        files = folder / "home" / "Perecix Scripts"
+        files.mkdir(parents=True)
+        source = script("Csomaggal", "", "import six\nfrom perecix import result\n\nresult(word=six.ensure_str(b'packed'))\n").replace("dependencies = []", 'dependencies = ["six==1.17.0"]')
+        (files / "packed.py").write_text(source, encoding="utf-8")
+        app = App(folder)
+        try:
+            app.until("the page", lambda: app.js("!!document.querySelector('nav')"), 60)
+            app.call("set_settings", patch={"language": "hu"})
+            app.until("its own Python", lambda: app.call("get_info")["python"]["ready"], 80)
+            assert list((folder / "python" / "versions").iterdir())
+            print("ok: its own Python is downloaded", flush=True)
+            app.go("review/packed")
+            app.sees("six==1.17.0")
+            app.click("Jóváhagyom")
+            app.until("it is approved", lambda: app.call("get_script", id="packed")["standing"] == "approved", 30)
+            app.go("script/packed")
+            app.click("Indítás")
+            r = app.until("it is over", lambda: (r := next(iter(app.call("list_runs")), None)) and r["ended"] and r, 40)
+            assert r["state"] == "done" and r["result"] == {"word": "packed"}, r
+            print("ok: a script with a package, by its checksum", flush=True)
+        finally:
+            app.p.stdin.close()
+            try:
+                app.p.wait(10)
+            except subprocess.TimeoutExpired:
+                app.p.kill()
+
+
+if __name__ == "__main__":
+    with_uv() if PYTHON == "--uv" else main()

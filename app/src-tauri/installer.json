@@ -1,0 +1,10 @@
+{
+  "build": { "beforeBuildCommand": "npm run build && node scripts/parts.mjs" },
+  "bundle": {
+    "resources": {
+      "parts/uv.exe": "uv.exe",
+      "parts/uv-LICENSE.txt": "uv-LICENSE.txt",
+      "parts/perecix-scripts-mcp.exe": "perecix-scripts-mcp.exe"
+    }
+  }
+}

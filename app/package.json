@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "installer": "tauri build --bundles nsis --config src-tauri/installer.json"
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.2",

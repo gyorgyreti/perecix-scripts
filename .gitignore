@@ -3,6 +3,7 @@
 node_modules/
 app/dist/
 app/src-tauri/gen/
+app/src-tauri/parts/
 
 # Personal data and keys: they do not go into the repository
 *.key
