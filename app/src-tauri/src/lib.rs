@@ -6,6 +6,7 @@ mod commands;
 mod desktop;
 #[cfg(feature = "drive")]
 mod drive;
+mod google;
 mod host;
 mod hotkeys;
 mod i18n;

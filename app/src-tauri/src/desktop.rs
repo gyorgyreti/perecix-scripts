@@ -10,6 +10,7 @@ use scripts_core::python::Python;
 use scripts_desk::Desk;
 use tauri::Manager;
 
+use crate::google::{self, Sync};
 use crate::host::App;
 use crate::settings::Settings;
 use crate::state::AppState;
@@ -72,11 +73,12 @@ pub fn run() {
             let desk = std::sync::Arc::new(Desk::default());
             let engine = Engine::new(library, python, f.own.clone(), Box::new(App { app: h.clone(), desk }))?;
             engine.ai_patience.store(settings.ai_minutes * 60, std::sync::atomic::Ordering::Relaxed);
-            app.manage(AppState { engine, settings: Mutex::new(settings), hotkeys_taken: Mutex::default(), ais: Mutex::default(), python: Mutex::default(), home: f.home, own: f.own });
+            app.manage(AppState { engine, settings: Mutex::new(settings), hotkeys_taken: Mutex::default(), ais: Mutex::default(), python: Mutex::default(), sync: Sync::new(&f.own), home: f.home, own: f.own });
             app.manage(updater::Pending::default());
             hotkeys::register(&h);
             menus::build_tray(&h)?;
             state::watch(h.clone());
+            google::start(&h);
             state::python_ready(h.clone());
             ais::listen(h.clone());
             updater::spawn(h.clone());
@@ -106,6 +108,12 @@ pub fn run() {
             commands::approve_script,
             commands::set_prefs,
             commands::choose_program,
+            commands::get_sync,
+            commands::sign_in,
+            commands::sign_out,
+            commands::sync_now,
+            commands::choose_sync,
+            commands::set_local_only,
             commands::list_proposals,
             commands::drop_proposal,
             commands::start_script,

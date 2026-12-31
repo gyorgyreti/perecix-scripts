@@ -12,6 +12,7 @@
   import { addProgram, setPackages, setSystems } from '../lib/head';
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
+  import { syncStatus } from '../lib/sync.svelte';
   import { flat } from '../lib/look';
   import { explain, parse, start, type Problem } from '../lib/schema';
   import { describe, group } from '../lib/uses';
@@ -181,6 +182,7 @@
               {#each HOTKEYS.filter((k) => !usedKeys.includes(k)) as k}<option value={k}>{keys(k)}</option>{/each}
             </select>
           </label>
+          {#if syncStatus()?.chosen}<label><span class="what"><b>{t('onDrive')}</b><small>{t('onDriveHint')}</small></span><input type="checkbox" checked={!s.prefs.local_only} onchange={(e) => api.localOnly(id, !e.currentTarget.checked).then(async () => (s = await api.script(id)))} /></label>{/if}
           <div><span class="what"></span><button class="btn small danger" onclick={() => (asking = 'remove')}><Icon name="trash" size={14} />{t('remove')}</button></div>
         </div>
       </aside>

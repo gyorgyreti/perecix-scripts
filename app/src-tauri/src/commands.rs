@@ -16,7 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::state::{self, AppState, Info};
-use crate::{admin, hotkeys, windows};
+use crate::{admin, google, hotkeys, windows};
 
 type S<'a> = State<'a, AppState>;
 
@@ -169,6 +169,8 @@ pub fn save_script(app: AppHandle, st: S, id: String, content: Content) -> Resul
 #[tauri::command(async)]
 pub fn delete_script(app: AppHandle, st: S, id: String) -> Result<(), String> {
     st.engine.library.delete(&id).map_err(|e| e.to_string())?;
+    st.sync.scripts.deleted(&id);
+    st.sync.changed();
     hotkeys::register(&app);
     let _ = app.emit("scripts", ());
     Ok(())
@@ -196,8 +198,10 @@ pub fn approve_script(app: AppHandle, window: tauri::Window, st: S, id: String, 
 }
 
 #[tauri::command(async)]
-pub fn set_prefs(app: AppHandle, st: S, id: String, prefs: Prefs) -> Result<(), String> {
+pub fn set_prefs(app: AppHandle, st: S, id: String, mut prefs: Prefs) -> Result<(), String> {
     let before = st.engine.library.prefs(&id);
+    // Only by its own command.
+    prefs.local_only = before.local_only;
     st.engine.library.set_prefs(&id, &prefs).map_err(|e| e.to_string())?;
     if before.hotkey != prefs.hotkey {
         hotkeys::register(&app);
@@ -238,6 +242,48 @@ pub fn list_proposals(st: S) -> Vec<Proposal> {
 pub fn drop_proposal(app: AppHandle, st: S, id: String) {
     st.engine.library.drop_proposal(&id);
     let _ = app.emit("scripts", ());
+}
+
+// ---- Google Drive
+
+#[tauri::command]
+pub fn get_sync(st: S) -> google::Status {
+    st.sync.status()
+}
+#[tauri::command]
+pub async fn sign_in(app: AppHandle) -> Result<(), String> {
+    google::sign_in(&app).await
+}
+#[tauri::command]
+pub async fn sign_out(app: AppHandle) {
+    google::sign_out(&app).await;
+}
+#[tauri::command]
+pub fn sync_now(st: S) {
+    st.sync.changed();
+}
+
+/// The user starts the syncing: these scripts stay on this computer, the others may go.
+#[tauri::command(async)]
+pub fn choose_sync(app: AppHandle, st: S, stay: Vec<String>) -> Result<(), String> {
+    st.sync.scripts.choose(&st.engine.library, &stay).map_err(|e| e.to_string())?;
+    st.sync.changed();
+    let _ = app.emit("sync", st.sync.status());
+    let _ = app.emit("scripts", ());
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn set_local_only(app: AppHandle, st: S, id: String, on: bool) -> Result<(), String> {
+    let mut p = st.engine.library.prefs(&id);
+    if p.local_only != on {
+        p.local_only = on;
+        st.engine.library.set_prefs(&id, &p).map_err(|e| e.to_string())?;
+        st.sync.scripts.local_only(&id, on);
+        st.sync.changed();
+    }
+    let _ = app.emit("scripts", ());
+    Ok(())
 }
 
 // ---- Runs
@@ -322,7 +368,13 @@ pub fn prepare_python(app: AppHandle) {
 }
 
 /// Opened by the Explorer, so what opens has the user's ordinary rights.
-fn open(target: &str) {
+pub fn open(target: &str) {
+    // A trial opens nothing: it writes down what it would.
+    #[cfg(feature = "drive")]
+    if let Some(d) = std::env::var_os("PERECIX_SCRIPTS_DATA") {
+        let _ = std::fs::write(PathBuf::from(d).join("opened.txt"), target);
+        return;
+    }
     #[cfg(windows)]
     let _ = std::process::Command::new(r"C:\Windows\explorer.exe").arg(target).spawn();
     #[cfg(not(windows))]

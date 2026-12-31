@@ -17,6 +17,8 @@ fn done<T>(f: impl Future<Output = T>) -> T {
 struct Cloud {
     files: Mutex<Vec<(String, u64, Vec<u8>)>>,
     no_upload: AtomicBool,
+    /// Something the user does just then.
+    meanwhile: Mutex<Option<Box<dyn FnOnce()>>>,
     uploads: std::sync::atomic::AtomicUsize,
 }
 
@@ -31,6 +33,9 @@ impl Drive for Cloud {
     async fn upload(&self, id: Option<&str>, body: Vec<u8>) -> Result<RemoteFile, Self::Error> {
         if self.no_upload.load(Ordering::SeqCst) {
             return Err("offline");
+        }
+        if let Some(f) = self.meanwhile.lock().take() {
+            f();
         }
         let n = self.uploads.fetch_add(1, Ordering::SeqCst) as u64 + 1000;
         let mut files = self.files.lock();
@@ -221,6 +226,21 @@ fn kept_off_drive() {
     b.round(&cloud);
     assert!(cloud.text().contains("secret plan"));
     assert_eq!(b.source("x").as_deref(), Some("a change on the other one"), "b still keeps its own");
+}
+
+#[test]
+fn switched_off_while_it_goes_up() {
+    let (cloud, a) = (Cloud::default(), std::sync::Arc::new(Computer::new()));
+    a.write("x", "secret plan", 0);
+    let also = a.clone();
+    *cloud.meanwhile.lock() = Some(Box::new(move || {
+        also.l.set_prefs("x", &crate::library::Prefs { local_only: true, ..Default::default() }).unwrap();
+        also.s.local_only("x", true);
+    }));
+    a.round(&cloud);
+    assert!(cloud.text().contains("secret plan"), "it was too late for this round");
+    assert!(a.round(&cloud).there && !cloud.text().contains("secret plan"));
+    assert_eq!(a.source("x").as_deref(), Some("secret plan"));
 }
 
 #[test]

@@ -9,10 +9,11 @@
   import { keys, when } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
+  import SyncPage from '../lib/SyncPage.svelte';
 
   let { page, go }: { page: string; go: (route: string) => void } = $props();
 
-  const PAGES = ['general', 'ai', 'security', 'keys', 'python', 'about'] as const;
+  const PAGES = ['general', 'ai', 'security', 'keys', 'sync', 'python', 'about'] as const;
   // The same ones as in app/src-tauri/src/settings.rs.
   const STOP = ['ctrl+alt+esc', 'ctrl+shift+f12', 'win+alt+end'], OPEN = ['win+alt+s', 'win+shift+f9', 'ctrl+shift+f8'];
   const s = $derived(app.info.settings);
@@ -132,6 +133,8 @@
         <SettingsRow text={x.meta.name} hint={keys(x.prefs.hotkey)} error={app.info.hotkeys_taken.includes(x.id) ? t('taken') : ''} buttons><button class="btn small" onclick={() => go(`edit/${x.id}`)}>{t('edit')}</button></SettingsRow>
       {/each}
     </SettingsCard>
+  {:else if page === 'sync'}
+    <SyncPage {run} {busy} />
   {:else if page === 'python'}
     <SettingsCard>
       <SettingsRow text="Python {app.info.python_version}" hint={t(app.info.python.busy ? 'pyBusy' : app.info.python.ready ? 'pyReady' : 'pyBad')} error={app.info.python.error} buttons>

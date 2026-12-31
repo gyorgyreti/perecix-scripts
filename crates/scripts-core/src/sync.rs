@@ -179,6 +179,10 @@ impl Sync {
         self.dirty.store(true, Ordering::SeqCst);
     }
 
+    pub fn account(&self) -> String {
+        self.state.lock().account.clone()
+    }
+
     pub fn chosen(&self) -> bool {
         self.state.lock().chosen
     }
@@ -302,13 +306,19 @@ impl Sync {
         }
         let local = self.local(library).map_err(|_| Failed::Folder)?;
         let oldest = now_ms().saturating_sub(REMEMBER_MS);
+        let gone = self.state.lock().gone.clone();
         let mut out = Outcome::default();
         let mut upload = files.len() != 1;
 
         let ids: BTreeSet<String> = local.keys().chain(remote.scripts.keys()).cloned().collect();
         for id in ids {
+            // The user has just deleted it or switched it off or on: that is for the next round.
+            let touched = |s: &State| s.gone.get(&id) != gone.get(&id);
+            if touched(&self.state.lock()) {
+                self.dirty.store(true, Ordering::SeqCst);
+                continue;
+            }
             let (mine, theirs) = (local.get(&id), remote.scripts.get(&id).cloned());
-            // The names of Windows and the Mac do not differ by their case only, and `valid_id` allows small letters only.
             let same = matches!((mine, &theirs), (Some(m), Some(t)) if m.gone == t.gone && m.content == t.content);
             let theirs_wins = same || match (mine, &theirs) {
                 (Some(m), Some(t)) => t.updated >= m.updated,
@@ -339,11 +349,15 @@ impl Sync {
                     Err(_) => return Err(Failed::Folder),
                 }
             }
+            let mut s = self.state.lock();
+            if touched(&s) {
+                self.dirty.store(true, Ordering::SeqCst);
+                continue;
+            }
             if theirs.as_ref() != Some(&win) {
                 upload = true;
                 remote.scripts.insert(id.clone(), win.clone());
             }
-            let mut s = self.state.lock();
             match (&win.gone, &win.content) {
                 (Some(how), _) => {
                     s.known.remove(&id);

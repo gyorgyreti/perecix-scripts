@@ -9,6 +9,7 @@
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
   import { counts, here } from '../lib/look';
+  import { syncStatus } from '../lib/sync.svelte';
   import { describe, group } from '../lib/uses';
 
   let { id, go }: { id: string; go: (route: string) => void } = $props();
@@ -62,6 +63,7 @@
     {#if s.standing === 'approved'}<span class="pill ok"><Icon name="check" size={13} />{t('approved')}</span>{:else}<span class="pill warn"><Icon name="shield" size={13} />{t(s.standing === 'new' ? 'notApproved' : 'changedOutside')}</span>{/if}
     {#if s.prefs.ai_start}<span class="pill on"><Icon name="plug" size={13} />{t('aiCanStart')}</span>{/if}
     {#if s.prefs.ai_on_error}<span class="pill on"><Icon name="ai" size={13} />{t('aiTakes')}</span>{/if}
+    {#if s.prefs.local_only && syncStatus()?.chosen}<span class="pill"><Icon name="lock" size={13} />{t('localOnly')}</span>{/if}
     <span class="pill"><Icon name="screen" size={13} />{systems(s.meta.systems)}</span>
   </div>
 

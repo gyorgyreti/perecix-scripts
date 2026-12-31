@@ -27,6 +27,8 @@ export interface Prefs {
   ai_on_error: boolean;
   favorite: boolean;
   hotkey: string;
+  /** It does not go to Google Drive. Changed by `localOnly`. */
+  local_only: boolean;
   paths: Record<string, string>;
   last_inputs: Values | null;
 }
@@ -200,6 +202,18 @@ export interface Info {
   python_version: string;
   mcp_command: string;
 }
+export interface SyncStatus {
+  /** This build can sign in. */
+  available: boolean;
+  signed_in: boolean;
+  need_relogin: boolean;
+  email: string;
+  /** The user has said which scripts may go. */
+  chosen: boolean;
+  busy: boolean;
+  error: string;
+  last: number;
+}
 export interface UpdateInfo {
   version: string;
 }
@@ -238,6 +252,13 @@ export const api = {
   take: (id: string, step: string) => invoke<void>('take_run', { id, step }),
   handOver: (id: string, step: string) => invoke<void>('hand_over_run', { id, step }),
   stats: (days: number) => invoke<Entry[]>('get_stats', { days }),
+
+  sync: () => invoke<SyncStatus>('get_sync'),
+  signIn: () => invoke<void>('sign_in'),
+  signOut: () => invoke<void>('sign_out'),
+  syncNow: () => invoke<void>('sync_now'),
+  chooseSync: (stay: string[]) => invoke<void>('choose_sync', { stay }),
+  localOnly: (id: string, on: boolean) => invoke<void>('set_local_only', { id, on }),
 
   python: () => invoke<void>('prepare_python'),
   openFolder: () => invoke<void>('open_folder'),

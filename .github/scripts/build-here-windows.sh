@@ -6,7 +6,8 @@
 #
 #   & "$env:ProgramFiles\Git\bin\bash.exe" .github/scripts/build-here-windows.sh --no-hand     from PowerShell
 #
-# Everything it needs is in ~/.perecix-build (PERECIX_BUILD to change it): rustup, cargo, and jq in bin; and Python 3.13.
+# Everything it needs is in ~/.perecix-build (PERECIX_BUILD to change it): rustup, cargo, jq in bin, and google_client.json, the
+# Google client of the sync; and Python 3.13.
 set -euo pipefail
 case $(uname) in MINGW* | MSYS* | CYGWIN*) ;; *) echo "Start it with Git's bash on Windows."; exit 1 ;; esac
 [ "$*" = --no-hand ] || { echo "Only with --no-hand: handing over is the work of Perecix Deploy."; exit 2; }
@@ -17,12 +18,14 @@ T=$(cygpath -m "${PERECIX_BUILD:-$HOME/.perecix-build}"); W=$T/$name; mkdir -p "
 began=$SECONDS
 say() { printf '%4d s  %s\n' $((SECONDS - began)) "$*"; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit first: the files have to come from a commit."; exit 1; }
-for f in rustup cargo/bin/cargo.exe bin/jq.exe; do [ -e "$T/$f" ] || { echo "$T/$f is missing, see the README."; exit 1; }; done
+for f in rustup cargo/bin/cargo.exe bin/jq.exe google_client.json; do [ -e "$T/$f" ] || { echo "$T/$f is missing, see the README."; exit 1; }; done
 export RUSTUP_HOME=$T/rustup CARGO_HOME=$T/cargo npm_config_cache=$T/npm CI=true PYTHONUTF8=1
 PATH=$(cygpath -u "$T")/bin:$(cygpath -u "$T")/cargo/bin:$PATH
 # The scripts need Python 3.13: the tests run with one like theirs.
 PERECIX_TEST_PYTHON=$(python -c 'import sys; assert sys.version_info[:2] == (3, 13), sys.version; print(sys.executable)' | tr -d '\r')
 export PERECIX_TEST_PYTHON
+# Gets into the app, never into the output.
+GOOGLE_CLIENT_JSON=$(cat "$T/google_client.json"); export GOOGLE_CLIENT_JSON
 
 commit=$(git rev-parse HEAD)
 trap '[ "$(cat "$T/running/pid" 2> /dev/null)" != $$ ] || rm -rf "$T/running"' EXIT

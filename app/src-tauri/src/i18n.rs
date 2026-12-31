@@ -37,6 +37,18 @@ const TEXTS: &[(&str, &str, &str)] = &[
     ("e_update_check", "Most nem sikerült megnézni, van-e frissítés.", "Could not check for updates just now."),
     ("e_update_none", "Nincs telepíthető frissítés.", "There is no update to install."),
     ("e_update_install", "A frissítés nem sikerült.", "The update failed."),
+    ("e_no_client", "Ebből a változatból hiányzik a Google-kliens, ezért nem lehet bejelentkezni.", "This build has no Google client, so signing in is not possible."),
+    ("e_timeout", "A bejelentkezés 5 percen belül nem fejeződött be. Próbáld újra.", "Signing in did not finish within 5 minutes. Please try again."),
+    ("e_denied", "A bejelentkezést megszakítottad.", "You cancelled signing in."),
+    ("e_scope", "A bejelentkezéskor a Google Drive-hozzáférést is engedélyezni kell. Próbáld újra.", "Please also allow Google Drive access when signing in. Try again."),
+    ("e_login", "A Google nem fogadta el a bejelentkezést. Próbáld újra.", "Google did not accept the sign-in. Please try again."),
+    ("e_keystore", "A bejelentkezés nem menthető a rendszer kulcstárába.", "The sign-in could not be saved in the system’s credential store."),
+    ("e_offline", "Nincs kapcsolat a Google-lel. Később újrapróbálja.", "Can’t reach Google. It will try again later."),
+    ("e_google", "A Google hibát jelzett. Később újrapróbálja.", "Google reported an error. It will try again later."),
+    ("e_sync_newer", "A Drive-on lévő scripteket egy újabb Perecix Scripts írta, vagy sérültek. Frissítsd itt is az alkalmazást.", "The scripts on Drive were written by a newer Perecix Scripts, or they are damaged. Update the app here too."),
+    ("e_sync_folder", "A scriptek mappája most nem érhető el.", "The folder of the scripts can’t be reached just now."),
+    ("web_ok", "Bejelentkeztél. Ezt a lapot bezárhatod, a Perecix Scriptsben folytathatod.", "You’re signed in. You can close this page and go on in Perecix Scripts."),
+    ("web_fail", "A bejelentkezés nem sikerült. Zárd be ezt a lapot, és próbáld újra a Perecix Scriptsben.", "Signing in failed. Close this page and try again in Perecix Scripts."),
     ("e_start", "A Perecix Scripts nem tudott elindulni.", "Perecix Scripts could not start."),
 ];
 

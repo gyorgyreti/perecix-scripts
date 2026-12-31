@@ -15,3 +15,4 @@ hidden() {
 hidden cargo test -p scripts-desk -- --ignored
 target=$(cygpath -m "${CARGO_TARGET_DIR:-target}")
 hidden "$PERECIX_TEST_PYTHON" app/test/drive.py "$target/debug/perecix-scripts.exe" "$PERECIX_TEST_PYTHON"
+hidden "$PERECIX_TEST_PYTHON" app/test/sync.py "$target/debug/perecix-scripts.exe" "$PERECIX_TEST_PYTHON"

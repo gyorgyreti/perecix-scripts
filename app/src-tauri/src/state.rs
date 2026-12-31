@@ -10,6 +10,7 @@ use scripts_core::python;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::google::Sync;
 use crate::i18n::{t, Lang};
 use crate::settings::Settings;
 
@@ -29,6 +30,7 @@ pub struct AppState {
     /// The AI programs connected now.
     pub ais: Mutex<Vec<String>>,
     pub python: Mutex<PythonState>,
+    pub sync: Sync,
     pub home: PathBuf,
     /// Only administrators can write it.
     pub own: PathBuf,
@@ -103,6 +105,7 @@ pub fn watch(app: AppHandle) {
                 .collect();
             now.sort();
             if n > 0 && now != before {
+                st.sync.changed();
                 let _ = app.emit("scripts", ());
             }
             before = now;

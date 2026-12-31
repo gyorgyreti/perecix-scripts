@@ -56,6 +56,9 @@ it starts without asking.
 - **An AI:** Settings → AIs (MCP) copies a message: paste it to the AI, which then sets up the connection for itself. Where
   the `claude` or `codex` command is available in the terminal, a command to copy does it too. Other programs that know MCP work
   too: the command is `perecix-scripts-mcp.exe` in the app's folder.
+- **The same scripts on all your computers:** Settings → Sync signs in with Google, and keeps the scripts in a hidden folder of your
+  own Drive. You choose which ones go up. What arrives runs only after you approve it on that computer too; approvals, runs
+  and statistics stay where they were made.
 - **The tab** at the edge of the screen starts your favourites, and the small bar at the top tells when it is your turn.
 
 ## Development
@@ -71,7 +74,9 @@ npm run installer        # the installer; downloads uv, checked by its hash
 ```
 
 `PERECIX_TEST_PYTHON` names a Python 3.13 for the tests, `PERECIX_TEST_UV` a uv for the one about packages. The feature `drive` makes an app without administrator rights,
-with its own empty folder, that can be operated from outside: `app/test/drive.py` tries every page with made-up scripts.
+with its own empty folder, that can be operated from outside: `app/test/drive.py` tries every page with made-up scripts,
+`app/test/sync.py` the sync with a made-up Google. A build signs in with the Google client in the environment variable
+`GOOGLE_CLIENT_JSON` (a desktop client's JSON); without it the app works, but can't sync.
 
 Releases go through Perecix Deploy. It runs `.github/scripts/build-here-windows.sh` on our own PC, then the Build workflow tries that
 very installer on a clean Windows (`app/test/windows-trial.ps1`): installed as administrator, a script approved and started with a real

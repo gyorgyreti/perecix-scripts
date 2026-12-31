@@ -11,6 +11,7 @@ EXE, PYTHON, SHOTS = [*sys.argv[1:], None, None][:3]
 MCP = pathlib.Path(EXE).with_name("perecix-scripts-mcp.exe")
 PIPE = rf"\\.\pipe\perecix-scripts-trial-{os.getpid()}"
 
+HERE_NAME = "macos" if sys.platform == "darwin" else "windows"
 NAME = "Trial AI"      # of the AI program
 
 HEAD = '''# /// script
@@ -143,11 +144,11 @@ class Pictures:
 
 
 class App:
-    def __init__(self, folder):
+    def __init__(self, folder, **more):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        env = {**os.environ, "PERECIX_SCRIPTS_DATA": str(folder), **({"PERECIX_SCRIPTS_UV": SHOTS} if PYTHON == "--uv" else {"PERECIX_SCRIPTS_PYTHON": PYTHON}), "PERECIX_SCRIPTS_PIPE": PIPE, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}"}
+        env = {**os.environ, "PERECIX_SCRIPTS_DATA": str(folder), **({"PERECIX_SCRIPTS_UV": SHOTS} if PYTHON == "--uv" else {"PERECIX_SCRIPTS_PYTHON": PYTHON}), "PERECIX_SCRIPTS_PIPE": PIPE, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}", **more}
         self.p = subprocess.Popen([EXE], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.pictures = Pictures(port)
         self.answers, self.lock = [], threading.Condition()
