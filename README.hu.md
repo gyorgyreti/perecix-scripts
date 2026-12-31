@@ -36,6 +36,8 @@ megtehet a gépen, amit te**. Ez áll közte és a baj között:
 
 ## Telepítés
 
+Az első változat még nem jelent meg; a Releases oldalon lesz.
+
 1. Töltsd le a `Perecix.Scripts_…_x64-setup.exe` fájlt a **Releases** oldalról
    (https://github.com/gyorgyreti/perecix-scripts/releases/latest), és indítsd el. Az app nincs aláírva, ezért a Windows
    (SmartScreen) az első alkalommal figyelmeztet: **További információ → Futtatás mindenképpen**.

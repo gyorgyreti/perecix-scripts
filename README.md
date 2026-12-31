@@ -36,6 +36,8 @@ anything on the computer that you can**. This is what stands between that and tr
 
 ## Installing
 
+The first version is not out yet; the Releases page will have it.
+
 1. Download `Perecix.Scripts_…_x64-setup.exe` from the **Releases** page
    (https://github.com/gyorgyreti/perecix-scripts/releases/latest) and start it. The app is not signed, so Windows
    (SmartScreen) warns the first time: **More info → Run anyway**.
