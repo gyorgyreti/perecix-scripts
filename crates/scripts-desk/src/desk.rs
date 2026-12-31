@@ -175,7 +175,7 @@ impl Desk {
         let mut since: Option<Instant> = None;
         poll(act, timeout, || {
             if start.elapsed() > Duration::from_secs(2) && win::password_window().is_some() {
-                return Err(ActError::new("the password was asked for again: the other computer did not accept it"));
+                return Err(ActError::new("a password is asked for again: the first one may not have been accepted"));
             }
             let there = (w.exists() && w.has_child(&PICTURE)) || win::all().iter().any(|o| o.class() == "TscShellContainerClass" && o.has_child(&PICTURE));
             // For a moment it is there also when the connection fails.

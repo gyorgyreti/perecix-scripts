@@ -22,11 +22,12 @@
     '&': { background: 'transparent', color: 'var(--text)', height: '100%', fontSize: '12.5px' },
     '.cm-scroller': { fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace", lineHeight: '20px' },
     '.cm-gutters': { background: 'transparent', color: 'var(--faint)', border: '0' },
-    '.cm-activeLine, .cm-activeLineGutter': { background: 'var(--accent-softer)' },
+    // It lies over the selection, which has to be seen through it.
+    '.cm-activeLine, .cm-activeLineGutter': { background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
     '.cm-content': { caretColor: 'var(--text)', padding: '8px 0' },
     '.cm-cursor': { borderLeftColor: 'var(--text)' },
     '&.cm-focused': { outline: 'none' },
-    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { background: 'var(--accent-soft) !important' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { background: 'color-mix(in srgb, var(--accent) 28%, transparent) !important' },
     '.cm-panels, .cm-tooltip': { background: 'var(--surface-2)', color: 'var(--text)', borderColor: 'var(--border)' },
     '.cm-foldPlaceholder': { background: 'var(--surface-2)', color: 'var(--muted)', borderColor: 'var(--border)' },
   });

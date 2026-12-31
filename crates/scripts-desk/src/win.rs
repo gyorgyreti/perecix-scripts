@@ -55,8 +55,7 @@ impl Win {
         unsafe { GetWindowThreadProcessId(self.h(), Some(&mut p)) };
         p
     }
-    /// The name of its program, without `.exe`.
-    pub fn program(self) -> String {
+    fn path(self) -> std::path::PathBuf {
         let mut b = [0u16; 1024];
         let mut n = b.len() as u32;
         let ok = unsafe {
@@ -67,10 +66,13 @@ impl Win {
             })
         };
         if ok.is_err() {
-            return String::new();
+            return Default::default();
         }
-        let path = std::path::PathBuf::from(String::from_utf16_lossy(&b[..n as usize]));
-        path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+        String::from_utf16_lossy(&b[..n as usize]).into()
+    }
+    /// The name of its program, without `.exe`.
+    pub fn program(self) -> String {
+        self.path().file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
     }
     pub fn visible(self) -> bool {
         let mut cloaked = 0u32;
@@ -118,16 +120,24 @@ impl Win {
         let _ = unsafe { PostMessageW(Some(self.h()), WM_CLOSE, WPARAM(0), LPARAM(0)) };
     }
     pub fn has_child(self, classes: &[&str]) -> bool {
-        struct Look<'a>(&'a [&'a str], bool);
+        self.children().iter().any(|w| classes.contains(&w.class().as_str()))
+    }
+    fn children(self) -> Vec<Win> {
         unsafe extern "system" fn one(h: HWND, l: LPARAM) -> BOOL {
-            let look = unsafe { &mut *(l.0 as *mut Look) };
-            let w = Win(h.0 as isize);
-            look.1 |= unsafe { IsWindowVisible(h) }.as_bool() && look.0.contains(&w.class().as_str());
-            BOOL::from(!look.1)
+            if unsafe { IsWindowVisible(h) }.as_bool() {
+                unsafe { &mut *(l.0 as *mut Vec<Win>) }.push(Win(h.0 as isize));
+            }
+            BOOL::from(true)
         }
-        let mut look = Look(classes, false);
-        let _ = unsafe { EnumChildWindows(Some(self.h()), Some(one), LPARAM(&raw mut look as isize)) };
-        look.1
+        let mut v: Vec<Win> = Vec::new();
+        let _ = unsafe { EnumChildWindows(Some(self.h()), Some(one), LPARAM(&raw mut v as isize)) };
+        v
+    }
+    /// Of a program of Windows itself that asks for passwords: its own window, or the sign-in page of a work or school account.
+    fn asks_for_password(self) -> bool {
+        let path = self.path();
+        let own = std::env::var_os("WINDIR").is_some_and(|d| path.to_string_lossy().to_lowercase().starts_with(&format!("{}\\", d.to_string_lossy().to_lowercase())));
+        own && path.file_stem().is_some_and(|s| ["CredentialUIBroker", "Microsoft.AAD.BrokerPlugin"].iter().any(|p| s.eq_ignore_ascii_case(p)))
     }
 }
 
@@ -167,9 +177,9 @@ pub fn find(name: &str) -> Option<Win> {
     best.map(|b| b.1)
 }
 
-/// Windows' own window for a password.
+/// Windows' own window for a password, or for signing in with a work or school account.
 pub fn password_window() -> Option<Win> {
-    all().into_iter().find(|w| w.program().eq_ignore_ascii_case("CredentialUIBroker"))
+    all().into_iter().find(|w| w.asks_for_password() || (w.class() == "ApplicationFrameWindow" && w.children().iter().any(|c| c.asks_for_password())))
 }
 
 /// The programs of the Start menu: their name, and what opens them.

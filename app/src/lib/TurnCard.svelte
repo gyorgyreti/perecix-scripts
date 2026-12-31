@@ -4,10 +4,14 @@
   import Icon from './Icon.svelte';
   import { app, t } from './info.svelte';
 
-  let { run, step, title = false }: { run: Run; step: Step; title?: boolean } = $props();
+  let { run, step, open, title = false }: { run: Run; step: Step; open: (route: string) => void; title?: boolean } = $props();
   const turn = $derived(step.turn!), mine = $derived(turn.who === 'you'), returns = $derived(Object.entries(turn.returns));
 
-  let values = $state<Values>({}), error = $state(''), busy = $state(false);
+  // An AI can't be called from here: it comes when the user tells it, or when it waits for the run it has started.
+  const clients = $derived(app.info.settings.clients), nobody = $derived(!clients.some((c) => c.allowed)), asks = $derived(clients.some((c) => c.allowed === null));
+  const untold = $derived(!mine && !turn.by && (nobody ? !asks : ['you', 'hotkey'].includes(run.by)));
+
+  let values = $state<Values>({}), error = $state(''), busy = $state(false), copied = $state(false);
   const ready = $derived(returns.every(([k]) => String(values[k] ?? '').trim()));
 
   async function go(f: () => Promise<unknown>) {
@@ -19,6 +23,11 @@
       error = errText(e);
     }
     busy = false;
+  }
+  async function copy() {
+    await navigator.clipboard.writeText(t('takeMessage', run.name, run.id, step.name));
+    copied = true;
+    setTimeout(() => (copied = false), 2500);
   }
   const HOLD = { safe: 'holdSafe', mouse: 'holdMouse', locked: 'holdLocked' } as const;
 </script>
@@ -34,6 +43,7 @@
       {#if turn.error}<dt>{t('error')}</dt><dd class="bad">{turn.error}</dd>{/if}
       {#if !mine && returns.length}<dt>{t('givesBack')}</dt><dd>{returns.map(([k, v]) => v || k).join(', ')}</dd>{/if}
     </dl>
+    {#if untold}<p>{t(nobody ? 'noAi' : 'tellAi')}</p>{/if}
     {#if mine}
       {#each returns as [k, v]}
         <label>{v || k}<input class="input" value={String(values[k] ?? '')} oninput={(e) => (values[k] = e.currentTarget.value)} /></label>
@@ -49,6 +59,8 @@
       {#if mine}
         <button class="btn small primary" disabled={busy || !ready} onclick={() => go(() => api.answer(run.id, step.id, 'done', values))}><Icon name="check" size={14} />{t('doneGoOn')}</button>
       {:else}
+        {#if untold && nobody}<button class="btn small primary" onclick={() => open('settings/ai')}><Icon name="ai" size={14} />{t('connectAi')}</button>
+        {:else if untold}<button class="btn small primary" onclick={() => go(copy)}><Icon name={copied ? 'check' : 'copy'} size={14} />{t(copied ? 'copied' : 'messageForAi')}</button>{/if}
         <button class="btn small" disabled={busy} onclick={() => go(() => api.take(run.id, step.id))}><Icon name="person" size={14} />{t('takeIt')}</button>
       {/if}
       {#if turn.can_retry}<button class="btn small" disabled={busy} onclick={() => go(() => api.answer(run.id, step.id, 'retry'))}><Icon name="play" size={14} />{t('withScript')}</button>{/if}

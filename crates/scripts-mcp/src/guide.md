@@ -61,7 +61,7 @@ result(summary=summary.text)
 - `keep("npm run dev", cwd=…)`: a program that goes on until the run is stopped.
 - `http("GET", url, json=…, headers=…, auth="<Safe entry>")`: `.status`, `.json`, `.text`. With `auth`, the password goes with the
   request, and the script never sees it.
-- `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()`.
+- `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()` waits for the one in which Windows asks for a password, also for that of a work or school account (a web page: its field may come later, so `w.password().wait(timeout=30)` first).
   Then `w.button("Save").click()`, `w.field("Name").type("…")`, `.paste()`, `.clear()`, `.wait()`, `.exists()`, `.text`,
   `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")`, `w.wait_closed()`, `w.wait_connected()` for a remote desktop.
 - `.type("…")` reads the field back, and it is an error if the text is not in it. `check=False` is for a field that turns it into

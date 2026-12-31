@@ -1,6 +1,6 @@
-**0.1.1** — Typing is reliable in the new Notepad of Windows 11 too: letters that came fast could turn into one repeated letter. What a script types into a field is now read back, and if it is not there, the step fails. The bar at the top of the screen that says it is your turn really goes away; it stayed there invisibly, and took the clicks. Signing in to a real remote desktop has still not been tried.
+**0.1.2** — A script finds the sign-in window of a work or school account too, not only Windows' own password window. When you give a step to an AI, the app tells if no AI is connected, and has a message to copy that tells the AI to take it: it does not notice by itself. In the code editor a selection can be seen on the active line too. Signing in to a real remote desktop has still not been tried to the end.
 
-**0.1.1** – A gépelés a Windows 11 új Jegyzettömbjében is megbízható: a gyorsan érkező betűkből egyetlen ismétlődő betű lehetett. Amit egy script beír egy mezőbe, azt most vissza is olvassa, és ha nincs ott, a lépés hibával megáll. A képernyő tetején lévő „rád vár” sáv valóban eltűnik; eddig láthatatlanul ott maradt, és elnyelte a kattintásokat. A belépést egy igazi távoli asztalra még nem próbáltuk.
+**0.1.2** – A script a munkahelyi vagy iskolai fiók bejelentkező ablakát is megtalálja, nem csak a Windows saját jelszóablakát. Ha egy lépést átadsz az AI-nak, az app szól, ha nincs csatlakoztatva AI, és ad egy kimásolható üzenetet, amellyel szólhatsz neki: magától nem veszi észre. A kódszerkesztőben az aktív soron is látszik a kijelölés. A belépést egy igazi távoli asztalra még nem próbáltuk végig.
 
 Install: *_x64-setup.exe, or from the Perecix app. An installed copy offers the update by itself.
 

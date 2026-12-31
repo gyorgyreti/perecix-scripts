@@ -65,3 +65,17 @@ pub fn safe_trial(args: &[String]) -> String {
         Err(e) => format!("error: {}", e.text),
     }
 }
+
+/// For `examples/password.rs` only: which window asks for a password now, and whether its field is found. No name is told.
+#[cfg(all(windows, debug_assertions))]
+#[doc(hidden)]
+pub fn password_trial() -> String {
+    let Some(w) = win::password_window() else { return "nothing asks for a password".into() };
+    let field = uia::Uia::new().and_then(|u| u.find(w, "password", None));
+    let field = match field {
+        Ok(Some(t)) => format!("found, enabled {}, off the screen {}", t.enabled, t.offscreen),
+        Ok(None) => "none".into(),
+        Err(e) => e.text,
+    };
+    format!("{} ({}), field: {field}", w.program(), w.class())
+}

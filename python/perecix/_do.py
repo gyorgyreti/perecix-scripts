@@ -229,7 +229,7 @@ class _Ui:
         return Window(**_act("ui.window", name=name, timeout=timeout))
 
     def password_window(self, *, timeout: float = 30) -> Window:
-        """Windows' own window that asks for a name and a password."""
+        """Windows' own window that asks for a name and a password, or for signing in with a work or school account."""
         return Window(**_act("ui.password_window", timeout=timeout))
 
 

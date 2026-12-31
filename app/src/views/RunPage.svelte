@@ -86,7 +86,7 @@
       {#if turns.length}
         <section>
           <h2>{t('handover')}</h2>
-          <div class="cards">{#each turns as x (x.run.id + x.step.id + x.step.turn!.since)}<TurnCard run={x.run} step={x.step} title={x.run.id !== run.id} />{/each}</div>
+          <div class="cards">{#each turns as x (x.run.id + x.step.id + x.step.turn!.since)}<TurnCard run={x.run} step={x.step} title={x.run.id !== run.id} open={go} />{/each}</div>
         </section>
       {/if}
       {#if secret && !ended}

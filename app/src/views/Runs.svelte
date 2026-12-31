@@ -20,7 +20,7 @@
 <div class="head"><div><h1>{t(which === 'now' ? 'runningNow' : which === 'you' ? 'waitingYou' : 'runs')}</h1></div></div>
 {#if which === 'you'}
   {#if turns.length}
-    <div class="cards">{#each turns as x (x.run.id + x.step.id + x.step.turn!.since)}<TurnCard run={x.run} step={x.step} title />{/each}</div>
+    <div class="cards">{#each turns as x (x.run.id + x.step.id + x.step.turn!.since)}<TurnCard run={x.run} step={x.step} title open={go} />{/each}</div>
   {:else}<EmptyState text={t('emptyWaiting')} />{/if}
 {:else if list.length}
   <div class="box rows">

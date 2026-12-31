@@ -305,6 +305,7 @@ def main():
             app.call("set_prefs", id="release", prefs=prefs)
             app.click("Indítás")
             app.sees("Az AI következik.", "Összefoglaló megírása", "Átadás", seconds=30)
+            app.sees("Még nincs csatlakoztatva AI", "AI csatlakoztatása")
             app.shot("run-ai")
             check("it runs, and waits for the AI")
 
@@ -316,6 +317,8 @@ def main():
             app.shot("ai-asks")
             app.click("Engedélyezem")
             app.until("it is let in", lambda: app.call("get_info")["settings"]["clients"][0]["allowed"])
+            app.sees("Az AI magától nem veszi észre", "Üzenet az AI-nak")
+            app.shot("run-ai-told")
             scripts = {s["script"]: s for s in ai.tool("list_scripts")}
             assert scripts["release"]["you_may_start_it"] and scripts["release"]["inputs"]["required"] and not scripts["clean"]["you_may_start_it"] and scripts["unzip"]["missing_programs"]
             assert "not allowed" in ai.tool("start_run", good=False, script="clean")
@@ -380,6 +383,11 @@ def main():
             app.go("edit/clean")
             app.sees("Amit az app kiolvas belőle", "1 lépés")
             app.shot("editor")
+            app.js("(() => { const l = document.querySelector('.cm-activeLine'); document.querySelector('.cm-content').focus(); getSelection().selectAllChildren(l); return 1 })()")
+            app.until("the selection", lambda: app.js("document.querySelectorAll('.cm-selectionBackground').length"))
+            line = app.js("getComputedStyle(document.querySelector('.cm-activeLine')).backgroundColor")
+            assert "/ 0.0" in line, line
+            app.shot("editor-selection")
             app.js("(b => (b.click(), 1))([...document.querySelectorAll('.check input')][1])")
             app.sees('systems = ["windows", "macos"]')
             app.click("Mentés")
