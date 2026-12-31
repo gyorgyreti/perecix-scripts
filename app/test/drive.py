@@ -3,7 +3,7 @@ run, an AI takes its turns through the real MCP program, and pictures are made o
 
 cargo build -p scripts-mcp -p perecix-scripts --features perecix-scripts/drive,tauri/custom-protocol
 python app/test/drive.py target/debug/perecix-scripts.exe <python 3.13> [folder for the pictures]
-python app/test/drive.py target/debug/perecix-scripts.exe --uv <uv.exe>     its own Python, downloaded, and a script with a package
+python app/test/drive.py target/debug/perecix-scripts.exe --uv <uv.exe>     its own Python, downloaded
 """
 import base64, json, os, pathlib, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 
@@ -437,13 +437,9 @@ def main():
 
 
 def with_uv():
-    """What the installed app does at its first start, then a script that needs a package (six: MIT, 11 kB)."""
+    """What the installed app does at its first start. (Packages: the test in scripts-core/src/python.rs.)"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         folder = pathlib.Path(tmp).resolve()
-        files = folder / "home" / "Perecix Scripts"
-        files.mkdir(parents=True)
-        source = script("Csomaggal", "", "import six\nfrom perecix import result\n\nresult(word=six.ensure_str(b'packed'))\n").replace("dependencies = []", 'dependencies = ["six==1.17.0"]')
-        (files / "packed.py").write_text(source, encoding="utf-8")
         app = App(folder)
         try:
             app.until("the page", lambda: app.js("!!document.querySelector('nav')"), 60)
@@ -451,15 +447,6 @@ def with_uv():
             app.until("its own Python", lambda: app.call("get_info")["python"]["ready"], 80)
             assert list((folder / "python" / "versions").iterdir())
             print("ok: its own Python is downloaded", flush=True)
-            app.go("review/packed")
-            app.sees("six==1.17.0")
-            app.click("Jóváhagyom")
-            app.until("it is approved", lambda: app.call("get_script", id="packed")["standing"] == "approved", 30)
-            app.go("script/packed")
-            app.click("Indítás")
-            r = app.until("it is over", lambda: (r := next(iter(app.call("list_runs")), None)) and r["ended"] and r, 40)
-            assert r["state"] == "done" and r["result"] == {"word": "packed"}, r
-            print("ok: a script with a package, by its checksum", flush=True)
         finally:
             app.p.stdin.close()
             try:

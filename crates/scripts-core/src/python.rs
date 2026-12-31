@@ -155,3 +155,64 @@ impl Python {
         serde_json::from_slice(&out.stdout).map_err(|_| "the script could not be read".into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// With a made-up package from a folder, so nothing is downloaded. Needs PERECIX_TEST_UV and PERECIX_TEST_PYTHON.
+    #[test]
+    fn packages_are_installed_only_with_the_approved_checksum() {
+        let (Some(uv), Some(python)) = (std::env::var_os("PERECIX_TEST_UV"), std::env::var_os("PERECIX_TEST_PYTHON")) else {
+            eprintln!("skipped: PERECIX_TEST_UV, PERECIX_TEST_PYTHON");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("perecix-packages-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let shop = dir.join("shop");
+        std::fs::create_dir_all(&shop).unwrap();
+        let wheel = |word: &str| {
+            let code = r#"import sys, zipfile
+i = "madeup-1.0.dist-info/"
+with zipfile.ZipFile(sys.argv[1] + "/madeup-1.0-py3-none-any.whl", "w") as z:
+    z.writestr("madeup.py", f"word = '{sys.argv[2]}'\n")
+    z.writestr(i + "METADATA", "Metadata-Version: 2.1\nName: madeup\nVersion: 1.0\n")
+    z.writestr(i + "WHEEL", "Wheel-Version: 1.0\nGenerator: trial\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+    z.writestr(i + "RECORD", "".join(f"{n},,\n" for n in ["madeup.py", i + "METADATA", i + "WHEEL", i + "RECORD"]))"#;
+            assert!(Command::new(&python).args(["-I", "-c", code]).arg(&shop).arg(word).status().unwrap().success());
+        };
+        let only_here = format!("--no-index\n--find-links {}", shop.to_string_lossy().replace('\\', "/"));
+        let meta = Meta { packages: vec![only_here.clone(), "madeup==1.0".into()], ..Meta::default() };
+        let p = Python::new(&dir.join("python"), uv.into(), Some(python.clone().into())).unwrap();
+
+        wheel("first");
+        let lock = p.lock(&meta).unwrap();
+        assert!(lock.contains("madeup==1.0") && lock.contains("--hash=sha256:"), "{lock}");
+        let lock = format!("{only_here}\n{lock}");
+        assert!(!p.is_ready(&meta, &lock));
+
+        let word = |python: PathBuf| {
+            let out = Command::new(python).args(["-I", "-c", "import madeup; print(madeup.word)"]).output().unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+
+        // Somebody has changed the package since the approval: it is refused.
+        wheel("second");
+        let _ = std::fs::remove_dir_all(dir.join("python").join("cache"));
+        let refused = p.prepare(&meta, &lock);
+        assert!(refused.is_err(), "installed: {}", word(refused.unwrap()));
+        assert!(!p.is_ready(&meta, &lock));
+
+        wheel("first");
+        let lock = format!("{only_here}\n{}", p.lock(&meta).unwrap());
+        let inside = p.prepare(&meta, &lock).unwrap();
+        assert!(p.is_ready(&meta, &lock));
+        assert_eq!(word(inside), "first");
+
+        // The one approved is kept in the app's own store, so a change outside does not reach the script.
+        wheel("second");
+        let _ = std::fs::remove_dir_all(p.environment(&meta, &lock));
+        assert_eq!(word(p.prepare(&meta, &lock).unwrap()), "first");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

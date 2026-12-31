@@ -69,7 +69,7 @@ cd app && npm ci && npm run check
 npm run installer        # the installer; downloads uv, checked by its hash
 ```
 
-`PERECIX_TEST_PYTHON` names a Python 3.13 for the tests. The feature `drive` makes an app without administrator rights,
+`PERECIX_TEST_PYTHON` names a Python 3.13 for the tests, `PERECIX_TEST_UV` a uv for the one about packages. The feature `drive` makes an app without administrator rights,
 with its own empty folder, that can be operated from outside: `app/test/drive.py` tries every page with made-up scripts.
 
 ## Licence
