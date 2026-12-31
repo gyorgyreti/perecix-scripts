@@ -51,6 +51,8 @@ pub struct Prefs {
     pub ai_on_error: bool,
     pub favorite: bool,
     pub hotkey: String,
+    /// It does not go to the user's Google Drive.
+    pub local_only: bool,
     /// Where a program it needs is, if the app does not find it.
     pub paths: BTreeMap<String, String>,
     pub last_inputs: Option<serde_json::Value>,
@@ -232,15 +234,24 @@ impl Library {
         if !valid_id(id) {
             return Err(std::io::ErrorKind::InvalidInput.into());
         }
+        self.put_aside(id)?;
+        for what in ["approved", "prefs"] {
+            let _ = std::fs::remove_file(self.kept(what, id));
+        }
+        Ok(())
+    }
+
+    /// Its files as they are now go into the `deleted` folder.
+    pub fn put_aside(&self, id: &str) -> std::io::Result<()> {
+        if !valid_id(id) {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        }
         let to = self.files.join("deleted");
         std::fs::create_dir_all(&to)?;
         for f in [self.file(id), self.schema_file(id)] {
             if let (true, Some(name)) = (f.exists(), f.file_name().and_then(|n| n.to_str())) {
                 std::fs::rename(&f, to.join(format!("{}-{name}", now())))?;
             }
-        }
-        for what in ["approved", "prefs"] {
-            let _ = std::fs::remove_file(self.kept(what, id));
         }
         Ok(())
     }

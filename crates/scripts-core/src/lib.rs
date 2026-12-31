@@ -8,6 +8,7 @@ pub mod programs;
 pub mod python;
 pub mod run;
 pub mod stats;
+pub mod sync;
 
 use std::path::Path;
 
