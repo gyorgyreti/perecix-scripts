@@ -152,6 +152,10 @@ class Element:
         self._do("click")
         return self
 
+    def double_click(self) -> "Element":
+        self._do("double_click")
+        return self
+
     def paste(self) -> "Element":
         """Puts there what is on the clipboard. If that has come from the Safe, the clipboard is emptied right after it."""
         self._do("paste")
@@ -229,7 +233,7 @@ class _Ui:
 
 class _Safe:
     def copy(self, entry: str, what: str = "password") -> None:
-        """Presses the copy button of an entry in Perecix Safe (`username` or `password`). If the Safe is locked, the user is
+        """Presses the copy button of an entry in Perecix Safe (`username`, `password` or `code`). If the Safe is locked, the user is
         asked to open it."""
         _act("safe.copy", entry=entry, field=what)
 

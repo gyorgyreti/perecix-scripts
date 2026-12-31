@@ -46,8 +46,8 @@ impl ActError {
 pub trait Host: Send + Sync + 'static {
     /// Does what the script asks; it may take long.
     fn act(&self, act: &Act, what: &str, data: &Value) -> Result<Value, ActError>;
-    /// The step is over: nothing of it should remain, such as the mouse or the clipboard.
-    fn step_over(&self, _run: &str, _step: &str) {}
+    /// The step is over, or somebody else finishes it: it can't keep the mouse. If it has `failed`, nor what it has copied.
+    fn step_over(&self, _run: &str, _step: &str, _failed: bool) {}
     fn run_over(&self, _run: &Run) {}
     fn changed(&self, _run: &Run) {}
 }
@@ -515,7 +515,8 @@ impl Engine {
     }
 
     fn step_over(&self, l: &Arc<Live>, id: &str, state: StepState, error: &str, result: Option<Value>) {
-        self.host.step_over(&l.run.lock().id.clone(), id);
+        let run = l.run.lock().id.clone();
+        self.host.step_over(&run, id, state != StepState::Done);
         self.change(l, |r| {
             let mut name = None;
             if let Some(s) = r.step(id).filter(|s| s.state == StepState::Running) {
@@ -577,7 +578,8 @@ impl Engine {
                 });
             }
             "fail" => {
-                self.host.step_over(&l.run.lock().id.clone(), &step);
+                let run = l.run.lock().id.clone();
+                self.host.step_over(&run, &step, true);
                 let error = redact(&text("error"));
                 self.change(l, |r| {
                     let ai = r.ai_on_error && !r.steps.iter().any(|s| s.id == step && s.secret);

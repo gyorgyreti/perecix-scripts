@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/scripts-core"]
+members = ["crates/scripts-core", "crates/scripts-desk"]
 
 [workspace.package]
 version = "0.1.0"
