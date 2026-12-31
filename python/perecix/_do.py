@@ -18,7 +18,7 @@ from ._link import NotAllowed, ScriptError, link
 from ._steps import Data, current_id
 
 
-def _act(what: str, **data: Any) -> Any:
+def _act(what: str, /, **data: Any) -> Any:
     return link.ask("act", what=what, step=current_id(), **data)
 
 
@@ -145,7 +145,7 @@ class Element:
     def __init__(self, window: "Window", kind: str, name: str | None) -> None:
         self._window, self._kind, self._name = window, kind, name
 
-    def _do(self, what: str, **data: Any) -> Any:
+    def _do(self, what: str, /, **data: Any) -> Any:
         return _act(f"element.{what}", window=self._window._id, kind=self._kind, name=self._name, **data)
 
     def click(self) -> "Element":

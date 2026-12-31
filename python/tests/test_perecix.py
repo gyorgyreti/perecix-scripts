@@ -239,6 +239,35 @@ except NotAllowed as e:
 """)
         self.assertEqual(app.result, {"subject": "Hi", "title": "Remote", "no": "not in uses"})
 
+    def test_everything_in_a_window(self):
+        def answer(m):
+            if m["t"] == "act":
+                return {"id": 7, "title": "Bank"} if m["what"] in ("ui.open", "ui.window", "ui.password_window") else True if m["what"] == "element.exists" else "x"
+
+        app = App(answer).run(HEAD + """
+w = ui.open("Bank")
+w.field("Name").clear().type("Anna").paste()
+w.password().type("made-up")
+w.button("Save").wait().click()
+w.item("Row").double_click()
+result(there=w.item("Row").exists(), text=w.field("Name").text)
+w.focus()
+w.type("a")
+w.press("Enter")
+w.wait_connected()
+ui.password_window().wait_closed()
+clipboard.set("a")
+clipboard.get()
+clipboard.clear()
+safe.copy("Bank")
+""")
+        self.assertEqual((app.error, app.result), (None, {"there": True, "text": "x"}))
+        acts = app.of("act")
+        self.assertEqual([m["what"] for m in acts], ["ui.open", "element.clear", "element.type", "element.paste", "element.type", "element.wait", "element.click",
+                         "element.double_click", "element.exists", "element.text", "window.focus", "window.type", "window.press", "window.wait_connected",
+                         "ui.password_window", "window.wait_closed", "clipboard.set", "clipboard.get", "clipboard.clear", "safe.copy"])
+        self.assertEqual([(m["window"], m["kind"], m["name"]) for m in acts if m["what"] == "element.type"], [(7, "field", "Name"), (7, "password", None)])
+
     def test_an_error_outside_a_step_has_its_line(self):
         self.assertEqual(App().run("a = 1\nraise ValueError('x')\n").error, "ValueError: x (line 2)")
 

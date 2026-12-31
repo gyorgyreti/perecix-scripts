@@ -70,14 +70,14 @@ class Link:
         self._gone = True
         os._exit(3)
 
-    def tell(self, kind: str, **data: Any) -> None:
+    def tell(self, kind: str, /, **data: Any) -> None:
         line = json.dumps({"t": kind, **data}, ensure_ascii=False, default=str)
         with self._lock:
             if self._out:
                 self._out.write(line + "\n")
                 self._out.flush()
 
-    def ask(self, kind: str, **data: Any) -> Any:
+    def ask(self, kind: str, /, **data: Any) -> Any:
         n = next(self._ids)
         done, answer = threading.Event(), []
         with self._lock:
