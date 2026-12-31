@@ -44,17 +44,13 @@ impl Installed {
         }
         Self(out)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     pub fn read() -> Self {
-        let mut out = Vec::new();
-        for dir in ["/Applications", "/System/Applications"] {
-            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-                if let Some(n) = e.file_name().to_str().and_then(|n| n.strip_suffix(".app")) {
-                    out.push((n.to_string(), String::new()));
-                }
-            }
-        }
-        Self(out)
+        Self(apps().into_iter().flat_map(|a| a.names.clone().into_iter().map(move |n| (n, a.version.clone()))).collect())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    pub fn read() -> Self {
+        Self::default()
     }
 
     fn version(&self, name: &str) -> Option<&str> {
@@ -63,6 +59,40 @@ impl Installed {
         let is = |n: &str| n.to_lowercase().strip_prefix(&name).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric()));
         self.0.iter().filter(|p| is(&p.0)).max_by_key(|p| meta::numbers(&p.1)).map(|p| p.1.as_str())
     }
+}
+
+/// An app of the Mac.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Debug)]
+pub struct App {
+    /// Of its folder, and if it is another, the one the Finder shows: `Notes`, `Jegyzetek`.
+    pub names: Vec<String>,
+    pub version: String,
+    pub path: std::path::PathBuf,
+}
+
+#[cfg(target_os = "macos")]
+pub fn apps() -> Vec<App> {
+    use objc2_foundation::{NSDictionary, NSFileManager, NSString, NSURL};
+    let mut out: Vec<App> = Vec::new();
+    let home = std::env::home_dir().unwrap_or_default().join("Applications");
+    let all = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities"].map(std::path::PathBuf::from).into_iter().chain([home]);
+    objc2::rc::autoreleasepool(|_| {
+        for path in all.flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path())) {
+            let (Some(name), true) = (path.file_stem().and_then(|n| n.to_str()), path.extension().is_some_and(|e| e == "app")) else { continue };
+            let file = NSURL::fileURLWithPath(&NSString::from_str(&path.join("Contents/Info.plist").to_string_lossy()));
+            let info = unsafe { NSDictionary::<NSString>::dictionaryWithContentsOfURL_error(&file) }.ok();
+            let version = info.and_then(|i| i.objectForKey(&NSString::from_str("CFBundleShortVersionString"))).and_then(|v| v.downcast::<NSString>().ok()).map(|v| v.to_string()).unwrap_or_default();
+            let shown = NSFileManager::defaultManager().displayNameAtPath(&NSString::from_str(&path.to_string_lossy())).to_string();
+            let shown = shown.strip_suffix(".app").unwrap_or(&shown).to_string();
+            let mut names = vec![name.to_string()];
+            if shown != name {
+                names.push(shown);
+            }
+            out.push(App { names, version, path });
+        }
+    });
+    out
 }
 
 /// A command such as `git`, on the path.
@@ -108,7 +138,11 @@ mod tests {
 
     #[test]
     fn the_list_of_this_computer_can_be_read() {
+        let all = Installed::read();
         #[cfg(windows)]
-        assert!(!Installed::read().0.is_empty());
+        assert!(!all.0.is_empty());
+        #[cfg(target_os = "macos")]
+        assert!(all.version("Safari").is_some_and(|v| meta::new_enough(v, ">=10")) && all.version("Terminal").is_some_and(|v| !v.is_empty()));
+        let _ = all;
     }
 }

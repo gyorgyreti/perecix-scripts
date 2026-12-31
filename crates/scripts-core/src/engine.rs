@@ -97,7 +97,7 @@ pub enum Answer {
     GiveUp,
 }
 
-/// Python with everything it starts. Dropping it ends them all.
+/// Python with everything it starts. Dropping it ends them all, except what a script has left running with `launch`.
 struct Process {
     child: Child,
     #[cfg(windows)]
@@ -112,12 +112,12 @@ impl Process {
         {
             use std::os::windows::io::AsRawHandle;
             use windows_sys::Win32::System::JobObjects::{
-                AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+                AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
             };
             let job = unsafe {
                 let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
                 let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
                 SetInformationJobObject(job, JobObjectExtendedLimitInformation, std::ptr::from_ref(&limits).cast(), std::mem::size_of_val(&limits) as u32);
                 AssignProcessToJobObject(job, child.as_raw_handle() as _);
                 job
@@ -134,6 +134,11 @@ impl Drop for Process {
         #[cfg(windows)]
         unsafe {
             windows_sys::Win32::Foundation::CloseHandle(self.job);
+        }
+        // It leads a group of its own (`spawn`). Until it is waited for, no other process can have its number.
+        #[cfg(unix)]
+        unsafe {
+            libc::killpg(self.child.id() as i32, libc::SIGKILL);
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -442,6 +447,8 @@ impl Engine {
         c.args(["-I", "-u"]).arg(self.python.start_file()).arg("run").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000); // CREATE_NO_WINDOW
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut c, 0);
         // Beside its file, as if it had been started there.
         c.current_dir(self.library.folder());
         let mut child = c.spawn()?;

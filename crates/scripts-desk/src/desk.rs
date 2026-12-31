@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::uia::{Thing, Uia};
 use crate::win::{self, Win};
-use crate::{clip, input, safe, typing, web};
+use crate::{clip, input, safe, text, typing, web};
 
 /// The step that clicks now. The others wait until it is over: there is only one mouse.
 #[derive(Default)]
@@ -64,6 +64,9 @@ impl Desk {
     fn one(&self, act: &Act, what: &str, m: &Value) -> Answer {
         let text = |k: &str| m[k].as_str().unwrap_or_default();
         let timeout = m["timeout"].as_f64().unwrap_or(20.0);
+        if ["ui.", "window.", "element.", "safe."].iter().any(|k| what.starts_with(k)) || (what == "http" && m["auth"].is_string()) {
+            self.trusted(act)?;
+        }
         match what {
             "ui.open" | "ui.window" => {
                 let name = text("name");
@@ -88,6 +91,9 @@ impl Desk {
             "ui.password_window" => {
                 if !act.meta().uses.iter().any(|u| u == "password-window") {
                     return Err(ActError::not_allowed("password-window"));
+                }
+                if cfg!(target_os = "macos") {
+                    return Err(ActError::new("a Mac does not let other programs use its own window for a password; for one of another program there is ui.window"));
                 }
                 let w = poll(act, timeout, || Ok(win::password_window()))?.ok_or_else(|| ActError::new("Windows did not ask for a password"))?;
                 self.keep(act, w)
@@ -117,6 +123,17 @@ impl Desk {
             _ if what.starts_with("element.") => self.element(act, &what[8..], m, timeout),
             _ => Err(ActError::new(format!("unknown action: {what}"))),
         }
+    }
+
+    /// On a Mac the user has to let the app use other programs. The script waits for that.
+    fn trusted(&self, act: &Act) -> Result<(), ActError> {
+        if win::trusted() {
+            return Ok(());
+        }
+        if act.step.is_none() {
+            return Err(ActError::new("the Mac does not let Perecix Scripts use other programs yet: System Settings › Privacy & Security › Accessibility"));
+        }
+        act.hold("accessibility", win::trusted)
     }
 
     // ---- Windows
@@ -168,7 +185,13 @@ impl Desk {
         Ok(Value::Null)
     }
 
+    #[cfg(not(windows))]
+    fn connected(&self, _: &Act, _: Win, _: f64) -> Result<(), ActError> {
+        Err(ActError::new("wait_connected works only on Windows yet; on a Mac wait for something in the window"))
+    }
+
     /// A remote desktop shows the picture of the other computer in a window of its own kind.
+    #[cfg(windows)]
     fn connected(&self, act: &Act, w: Win, timeout: f64) -> Result<(), ActError> {
         const PICTURE: [&str; 2] = ["IHWindowClass", "OPWindowClass"];
         let start = Instant::now();
@@ -224,8 +247,8 @@ impl Desk {
                 match what {
                     "clear" => {
                         if !typing::clear(w)? {
-                            input::press(&[0x11, 0x41])?;
-                            input::press(&[0x2E])?;
+                            input::select_all()?;
+                            input::delete()?;
                             // It may get to the keys late, and what is written next must not be deleted.
                             poll(act, 1.0, || Ok(t.written().is_none_or(|f| f.trim().is_empty()).then_some(())))?;
                         }
@@ -233,14 +256,14 @@ impl Desk {
                     "type" => {
                         let text = m["text"].as_str().unwrap_or_default();
                         self.type_into(act, w, text)?;
-                        if m["check"] != false && typing::can_be_read_back(text) {
+                        if m["check"] != false && text::can_be_read_back(text) {
                             // It may show it a little later. A field that does not tell what is in it is not checked.
-                            let good = || !w.exists() || t.written().is_none_or(|f| f.chars().count() >= 190_000 || typing::is_in(&f, text));
+                            let good = || !w.exists() || t.written().is_none_or(|f| f.chars().count() >= 190_000 || text::is_in(&f, text));
                             poll(act, 3.0, || Ok(good().then_some(())))?.ok_or_else(|| ActError::new("the field does not have in it what was typed"))?;
                         }
                     }
                     _ => {
-                        input::press(&[0x11, 0x56])?;
+                        input::paste()?;
                         // The other program reads the clipboard only now.
                         std::thread::sleep(Duration::from_millis(400));
                         self.forget(None);

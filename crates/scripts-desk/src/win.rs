@@ -23,6 +23,11 @@ pub fn com() {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 
+/// Windows lets a program use the windows of others; on a Mac the user has to allow it.
+pub fn trusted() -> bool {
+    true
+}
+
 /// `false` while the computer is locked, or Windows asks for permission.
 pub fn input_desktop() -> bool {
     unsafe {

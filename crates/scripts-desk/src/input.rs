@@ -127,6 +127,16 @@ pub fn press(keys: &[u16]) -> Result<(), ActError> {
     result
 }
 
+pub fn select_all() -> Result<(), ActError> {
+    press(&[0x11, 0x41])
+}
+pub fn delete() -> Result<(), ActError> {
+    press(&[0x2E])
+}
+pub fn paste() -> Result<(), ActError> {
+    press(&[0x11, 0x56])
+}
+
 /// One letter, whatever keyboard is set.
 pub fn letter(units: &[u16]) -> Result<(), ActError> {
     let mut all: Vec<INPUT> = units.iter().map(|u| key(0, *u, KEYEVENTF_UNICODE)).collect();

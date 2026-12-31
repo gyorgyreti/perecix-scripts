@@ -4,10 +4,12 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import textwrap
 import threading
 import time
 import unittest
+from pathlib import Path
 
 START = os.path.join(os.path.dirname(__file__), "..", "start.py")
 
@@ -205,15 +207,31 @@ result(inner=inside())
 
     def test_programs_only_what_it_may(self):
         code = HEAD + f"o = run([{sys.executable!r}, '-c', 'import sys; print(\"ű\", sys.argv[1])'], 'a & b')\nresult(lines=o.lines())\n"
+        python = Path(sys.executable).stem if os.name == "nt" else Path(sys.executable).name
         env = os.environ.pop("PYTHONUTF8", None)
-        app = App().run(code, uses=["run:python"])
+        app = App().run(code, uses=[f"run:{python}"])
         self.assertEqual(app.error, None)
         self.assertTrue(app.result["lines"][0].endswith("a & b"))
-        self.assertIn('"run:python" is not in', App().run(code).error)
+        self.assertIn(f'"run:{python}" is not in', App().run(code).error)
         if env:
             os.environ["PYTHONUTF8"] = env
-        failing = App().run(HEAD + f"run([{sys.executable!r}, '-c', 'print(\"no luck\"); raise SystemExit(4)'])\n", uses=["run:python"])
+        failing = App().run(HEAD + f"run([{sys.executable!r}, '-c', 'print(\"no luck\"); raise SystemExit(4)'])\n", uses=[f"run:{python}"])
         self.assertIn("ended with 4. no luck", failing.error)
+
+    def test_what_is_launched_is_not_waited_for(self):
+        python = Path(sys.executable).stem if os.name == "nt" else Path(sys.executable).name
+        with tempfile.TemporaryDirectory() as d:
+            to = os.path.join(d, "out.txt")
+            began = time.monotonic()
+            code = f"launch([{sys.executable!r}, '-c', 'import time; time.sleep(2); print(\"late\")'], output={to!r})\n"
+            app = App().run(HEAD + code, uses=[f"run:{python}"])
+            self.assertEqual(app.error, None)
+            self.assertLess(time.monotonic() - began, 1.8)
+            self.assertIn("is not in the script's uses", App().run(HEAD + code).error)
+            end = time.monotonic() + 8
+            while not Path(to).read_text() and time.monotonic() < end:
+                time.sleep(0.1)
+            self.assertEqual(Path(to).read_text().strip(), "late")
 
     def test_what_a_program_prints_does_not_get_into_the_line(self):
         app = App().run("import os, subprocess, sys\nsubprocess.run([sys.executable, '-c', 'print(1)'])\nos.write(1, b'x')\nfrom perecix import result\nresult(ok=1)\n")

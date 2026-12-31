@@ -205,6 +205,31 @@ fn stopping_ends_what_it_has_started() {
 }
 
 #[test]
+fn what_is_launched_goes_on() {
+    let t = Try::new();
+    let mark = t.d.0.join("alive");
+    let m = mark.to_string_lossy().replace('\\', "/");
+    // It ends by itself.
+    let child = format!("import time\nfor _ in range(60):\n    open(r'{m}', 'w').close(); time.sleep(0.05)");
+    t.script("a", "\"run:*\"", &format!("import sys, time\nwith step('Launch'):\n    launch([sys.executable, '-c', {child:?}])\nwith step('Long'):\n    time.sleep(60)"));
+    let id = t.start("a");
+    t.until(&id, |r| r.steps.len() == 2);
+    for _ in 0..500 {
+        if mark.exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    t.e.stop_all();
+    assert_eq!(t.over(&id).state, State::Stopped);
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::remove_file(&mark).unwrap();
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(mark.exists(), "it was ended together with the script");
+    std::thread::sleep(Duration::from_millis(3000));
+}
+
+#[test]
 fn pause_and_step_by_step() {
     let t = Try::new();
     let c = Content { source: "from perecix import *\nwith step('One'):\n    pass\nwith step('Two'):\n    pass".into(), schema: String::new() };
