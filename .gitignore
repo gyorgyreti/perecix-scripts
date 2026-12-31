@@ -1,0 +1,13 @@
+# Build
+/target
+node_modules/
+app/dist/
+app/src-tauri/gen/
+
+# Personal data and keys: they do not go into the repository
+google_client.json
+google_token.json
+*.key
+
+.DS_Store
+__pycache__/

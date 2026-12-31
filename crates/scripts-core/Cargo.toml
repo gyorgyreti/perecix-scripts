@@ -1,0 +1,18 @@
+[package]
+name = "scripts-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What Perecix Scripts knows without a window: the scripts, their approval, running them, and the statistics"
+
+[dependencies]
+jsonschema = { version = "0.68", default-features = false }
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+toml = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
