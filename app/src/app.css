@@ -1,0 +1,164 @@
+/* What the pages of the app have in common; the rest is in perecix-common. */
+body {
+  color: var(--text);
+}
+body[data-view='bar'] {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+h2 small {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.head .btn {
+  flex: none;
+}
+.box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.rows > * {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 9px 14px;
+}
+.rows > * + * {
+  border-top: 1px solid var(--border);
+}
+.rows .what {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rows b,
+.rows small {
+  display: block;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.rows b {
+  font-weight: 600;
+}
+.rows small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.sign {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.sign.ok {
+  border-radius: 50%;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.sign.warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.section {
+  margin-top: 20px;
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pill.ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.pill.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.pill.warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.note {
+  margin: 8px 2px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+textarea.input {
+  height: auto;
+  min-height: 74px;
+  padding: 9px 12px;
+  resize: vertical;
+}
+.mono {
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 12.5px;
+}
+:root {
+  --code-word: #7b2f86;
+  --code-text: #0f6b46;
+  --code-number: #92400e;
+}
+:root[data-theme='dark'] {
+  --code-word: #d7a5e0;
+  --code-text: #8fe6be;
+  --code-number: #fcd34d;
+}

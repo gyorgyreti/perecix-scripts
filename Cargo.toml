@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/scripts-core", "crates/scripts-desk"]
+members = ["crates/scripts-core", "crates/scripts-desk", "crates/scripts-mcp", "app/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

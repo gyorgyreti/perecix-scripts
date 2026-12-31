@@ -1,0 +1,77 @@
+# Writing a script for Perecix Scripts
+
+A script is one Python file (Python 3.13). The user reads and approves its exact content before it can run, so keep it short
+and plain. Write the names of the steps and the texts for the user in the user's language; everything else in English.
+
+```python
+# /// script
+# requires-python = ">=3.13"
+# dependencies = []
+#
+# [tool.perecix]
+# name = "Weekly report"
+# description = "Builds the report and puts it into the shared folder"
+# version = 1
+# systems = ["windows"]
+# uses = ["run:git", "net:api.example.com", "ui:Notepad", "safe:Report server"]
+#
+# [[tool.perecix.programs]]
+# name = "Git"
+# version = ">=2.40"
+# url = "https://git-scm.com/downloads"
+# ///
+
+from perecix import ai, inputs, result, run, step, you
+
+with step("Getting the changes", timeout=120, retry=1):
+    log = run("git log --oneline -20", cwd=inputs.folder)
+
+summary = ai.turn("Summary", f"Summarise these changes in five sentences:\n{log}", returns={"text": "the summary"})
+
+you.turn("Check it", f"Read the summary, and correct it if needed:\n{summary.text}")
+
+result(summary=summary.text)
+```
+
+## The head
+
+- `uses`: everything the script touches. What is not listed is refused while it runs.
+  `safe:<entry of Perecix Safe>`, `ui:<title of a window>`, `password-window` (Windows' own window for a password),
+  `run:<program>`, `net:<host>`, `script:<id of another script>`, `clipboard`.
+- `programs`: what has to be installed. Give the maker's own https address for the download.
+- `dependencies`: Python packages, by name and version. Use the standard library if it is enough.
+- `version`: a whole number, one more at every change.
+
+## Steps
+
+- `with step("Name", timeout=60, retry=2, returns={"id": "what it is"}, task="…") as s:` is a step. Put what it leaves behind
+  into `s.result.id = …`. If it fails and the tries are over, the user, or an AI if the user has allowed that, can finish it
+  and give the same `returns`; `task` tells them what to do if the name does not say enough.
+- Everything that does something belongs in a step. A step that must not happen twice (sending, publishing) has no `retry`.
+- `with together():` runs the steps in it beside each other, `with first():` until one of them is done, `with background():`
+  beside the rest of the script, and `with later() as job:` until `job.wait()`.
+- `ai.turn(name, task, returns={…})` gives the AI a task and waits. `you.turn(name, text, returns={…})` does the same with the
+  user. Both give back an object with the named values.
+- `result(name=value)` is what the script gives back. Never a password.
+
+## What a step can do
+
+- `run("program arguments", "one more argument", cwd=…, env=…, check=True)`: `.text`, `.lines()`, `.json()`, `.code`. There is no
+  shell. Pass anything that comes from an input as an argument of its own, never inside the command.
+- `keep("npm run dev", cwd=…)`: a program that goes on until the run is stopped.
+- `http("GET", url, json=…, headers=…, auth="<Safe entry>")`: `.status`, `.json`, `.text`. With `auth`, the password goes with the
+  request, and the script never sees it.
+- `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()`.
+  Then `w.button("Save").click()`, `w.field("Name").type("…")`, `.paste()`, `.clear()`, `.wait()`, `.exists()`, `.text`,
+  `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")`, `w.wait_closed()`, `w.wait_connected()` for a remote desktop.
+- `safe.copy("<entry>", "password")` (or `"username"`, `"code"`) presses the copy button of Perecix Safe; then `.paste()`. A step
+  that uses the Safe never goes to an AI.
+- `script.run("<id>", input=…)`, `wait(seconds)`, `wait_file(path)`, `notify(text)`, `clipboard.set/get/clear`, `log(…)`.
+
+## Inputs
+
+The schema is JSON Schema 2020-12, with `"type": "object"` at its top. The app draws a form from it, checks the inputs with it,
+and you start the script by it. `title` is the label, `description` the help under it, `default` the first value. `oneOf` with a
+`const` in each choice gives a choice with its own fields. `$ref` works only inside the file. Besides the usual formats (`date`,
+`time`, `email`, `uri`) there are `"file"`, `"folder"`, `"multiline"`, and `"safe-entry"` for one of the entries in `uses`. A password
+is never an input.

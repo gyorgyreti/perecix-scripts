@@ -1,0 +1,16 @@
+[package]
+name = "scripts-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Connects an AI program to Perecix Scripts (Model Context Protocol, on the standard input and output)"
+
+[[bin]]
+name = "perecix-scripts-mcp"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_RemoteDesktop", "Win32_System_Threading"] }
