@@ -72,6 +72,10 @@ npm run installer        # the installer; downloads uv, checked by its hash
 `PERECIX_TEST_PYTHON` names a Python 3.13 for the tests, `PERECIX_TEST_UV` a uv for the one about packages. The feature `drive` makes an app without administrator rights,
 with its own empty folder, that can be operated from outside: `app/test/drive.py` tries every page with made-up scripts.
 
+Releases go through Perecix Deploy. It runs `.github/scripts/build-here-windows.sh` on our own PC, then the Build workflow tries that
+very installer on a clean Windows (`app/test/windows-trial.ps1`): installed as administrator, a script approved and started with a real
+mouse, update, uninstall. The Release workflow signs it for the updater.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). The installer carries uv (MIT or Apache 2.0, Astral Software Inc.).

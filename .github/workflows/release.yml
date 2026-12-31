@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id: { description: Verified Build run, type: string, required: true }
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: The tag is the program's version
+        run: |
+          v=$(node -p "require('./app/src-tauri/tauri.conf.json').version"); echo "VERSION=$v" >> "$GITHUB_ENV"
+          [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" = "v$v" ]
+      - run: npm ci --ignore-scripts
+        working-directory: app
+      - name: Require exact, completed Deploy evidence
+        id: passed
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_ID" =~ ^[0-9]+$ ]]
+          test "$GITHUB_REF_TYPE" = tag
+          git fetch origin main --depth=1
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.conclusion=="success" and .event=="workflow_dispatch" and .head_repository.full_name==$repo and .path==".github/workflows/build.yml" and (.head_branch|startswith("deploy-"))' run.json
+          rev=$(jq -r .head_sha run.json)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$rev" --jq .tree.sha)" = "$(git rev-parse 'HEAD^{tree}')"
+          key=$(bash .github/scripts/tested.sh key)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID/artifacts?per_page=100" | jq -e --arg name "tested-$key" '.artifacts | any(.name==$name and (.expired|not))'
+          echo "run=$BUILD_ID" >> "$GITHUB_OUTPUT"
+      - name: Sign and check
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: .github/scripts/assemble.sh ${{ steps.passed.outputs.run }}
+      - uses: actions/upload-artifact@v5
+        with: { name: signed-release, path: "out/*", if-no-files-found: error, overwrite: true }

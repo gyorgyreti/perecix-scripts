@@ -124,6 +124,16 @@ mod imp {
         protected(&base.join("users"), "BU")?;
         let own = base.join("users").join(&sid);
         protected(&own, &sid)?;
+        // An update is downloaded into the folder of temporary files and started from there. In the user's own one another
+        // program could change it between the two.
+        let temp = own.join("temp");
+        std::fs::create_dir_all(&temp)?;
+        let old = |f: &std::fs::DirEntry| f.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() > 86_400));
+        for f in std::fs::read_dir(&temp)?.flatten().filter(old) {
+            let _ = if f.path().is_dir() { std::fs::remove_dir_all(f.path()) } else { std::fs::remove_file(f.path()) };
+        }
+        std::env::set_var("TEMP", &temp);
+        std::env::set_var("TMP", &temp);
         Ok((base.join("python"), own))
     }
 

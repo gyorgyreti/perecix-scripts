@@ -40,7 +40,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY5MjMyM0NEQkUyQzdDOUYKUldTZmZDeSt6U01qK1VJY2ZpL3YxT2NFQTNNcWFJcHBYWHBHWm1WZHFTLy9uT0FEV2xQc1Y1WGgK",
       "endpoints": ["https://github.com/gyorgyreti/perecix-scripts/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }

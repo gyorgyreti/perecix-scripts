@@ -1,0 +1,92 @@
+name: Build
+
+# Only Deploy dispatches this gate. No PR, push, timer, plan or cleanup runner.
+on:
+  workflow_dispatch:
+    inputs:
+      local:
+        description: Verified platform drafts supplied by Deploy
+        type: string
+        required: true
+      windows: { description: Manifest SHA-256, type: string }
+permissions:
+  contents: read
+  actions: read
+concurrency: build-${{ github.ref }}
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+
+  # Only if our own PC could not make it.
+  windows:
+    if: contains(inputs.local, 'windows') == false
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      - name: Installer (NSIS)
+        shell: bash
+        run: cd app && npm ci && npm run check -- --threshold error && npm run installer
+      - name: Tests
+        shell: bash
+        run: |
+          export PERECIX_TEST_PYTHON=$(python -c 'import sys; print(sys.executable)' | tr -d '\r') PERECIX_TEST_UV="$PWD/app/src-tauri/parts/uv.exe"
+          .github/scripts/tests-windows.sh
+      - uses: actions/upload-artifact@v5
+        with: { name: Perecix-Scripts-windows, path: "target/release/bundle/nsis/*-setup.exe", if-no-files-found: error }
+      - name: Install, approve and run a script, update, uninstall
+        timeout-minutes: 12
+        shell: pwsh
+        run: app/test/windows-trial.ps1 -Setup (Get-Item target\release\bundle\nsis\*-setup.exe).FullName -Shots screenshots
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: screenshots-windows, path: screenshots }
+
+      - name: Record content key (valid only for a successful workflow)
+        id: receipt
+        shell: bash
+        run: |
+          echo "key=$(bash .github/scripts/tested.sh key)" >> "$GITHUB_OUTPUT"
+          git rev-parse HEAD > passed
+      - uses: actions/upload-artifact@v5
+        with: { name: "tested-${{ steps.receipt.outputs.key }}", path: passed, overwrite: true }
+
+  windows-trial:
+    if: contains(inputs.local, 'windows')
+    permissions: { contents: write, actions: read }
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify windows draft
+        shell: bash
+        env:
+          EXPECTED: ${{ inputs.windows }}
+        run: |
+          export CONTENT_KEY=$(bash .github/scripts/tested.sh key)
+          python .github/scripts/receive.py windows
+      - uses: actions/upload-artifact@v5
+        with: { name: Perecix-Scripts-windows, path: "package/*", if-no-files-found: error, overwrite: true }
+      - name: Install, approve and run a script, update, uninstall
+        timeout-minutes: 12
+        shell: pwsh
+        run: app/test/windows-trial.ps1 -Setup (Get-Item package\*-setup.exe).FullName -Shots screenshots
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: screenshots-windows, path: screenshots }
+
+      - name: Record content key (valid only for a successful workflow)
+        id: receipt
+        shell: bash
+        run: |
+          echo "key=$(bash .github/scripts/tested.sh key)" >> "$GITHUB_OUTPUT"
+          git rev-parse HEAD > passed
+      - uses: actions/upload-artifact@v5
+        with: { name: "tested-${{ steps.receipt.outputs.key }}", path: passed, overwrite: true }
