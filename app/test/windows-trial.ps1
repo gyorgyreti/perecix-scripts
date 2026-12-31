@@ -50,7 +50,11 @@ function Find($text, $kind = "Button") {
   $w = Main; if (-not $w) { return }
   $of = New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::$kind)
   foreach ($e in $w.FindAll("Descendants", $of)) {
-    try { if ($e.Current.Name.Trim().StartsWith($text) -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { return $e } } catch {}
+    try {
+      if (-not $e.Current.Name.Trim().StartsWith($text) -or -not $e.Current.IsEnabled) { continue }
+      if (-not $e.Current.IsOffscreen) { return $e }
+      $e.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    } catch {}
   }
 }
 function Click($text, $kind = "Button", $seconds = 30) {
@@ -126,11 +130,14 @@ Ok "installed as administrator, its folder is protected, its own Python is there
 
 # --- approving and running with the mouse ---
 $out = Join-Path $env:TEMP "perecix-trial"
-$window = Start-Process pwsh -ArgumentList "-NoProfile", "-File", "`"$PSScriptRoot\window.ps1`"", "-Out", "`"$out`"" -PassThru -WindowStyle Hidden
+$window = Start-Process pwsh -ArgumentList "-NoProfile", "-File", "`"$PSScriptRoot\window.ps1`"", "-Out", "`"$out`"" -PassThru -NoNewWindow  # hidden would hide its window too
+$byName = New-Object Windows.Automation.PropertyCondition $A::NameProperty, "Perecix trial window"
+if (-not (Until 60 { $A::RootElement.FindFirst("Children", $byName) })) { Fail "the trial's own window did not open" }
 foreach ($s in @("Fill in", "saved", "Árvíztűrő 12|pasted űrlap"), @("Sign in", "signed", "made-up|Not-a-real-1")) {
   Front
   Click "For approval"
   Click $s[0]
+  Start-Sleep 2
   Shot "2-$($s[1])-review"
   if (Test-Path "$out-$($s[1]).txt") { Fail "it ran without being approved" }
   Click "Approve"
