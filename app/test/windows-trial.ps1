@@ -11,7 +11,6 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int how);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 }
 "@
@@ -57,18 +56,24 @@ function Find($text, $kind = "Button") {
     } catch {}
   }
 }
+function Press($x, $y) {
+  [W]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 200
+  [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80; [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+  Start-Sleep -Milliseconds 500
+}
 function Click($text, $kind = "Button", $seconds = 30) {
   if (-not (Until $seconds { $script:found = Find $text $kind; $script:found })) { Fail "it is not in the window: $text" }
   Start-Sleep -Milliseconds 500  # it may still move
   $r = (Find $text $kind).Current.BoundingRectangle
-  [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 200
-  [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80; [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
-  Start-Sleep -Milliseconds 500
+  Press ($r.X + $r.Width / 2) ($r.Y + $r.Height / 2)
 }
 function Front {
   if (-not (Until 60 { Main })) { Fail "the window of the app did not open" }
   $h = [IntPtr](Main).Current.NativeWindowHandle
-  [W]::ShowWindow($h, 3) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
+  [W]::ShowWindow($h, 3) | Out-Null; Start-Sleep 1
+  # Windows lets no program bring another one forward, only the user: a click on its title bar.
+  $r = (Main).Current.BoundingRectangle
+  Press ($r.X + $r.Width / 4) ($r.Y + 20)
 }
 
 # --- installing, with two made-up scripts already in the folder ---

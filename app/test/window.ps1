@@ -20,7 +20,7 @@ public static class Ask {
   }
 }
 "@
-$form = New-Object Windows.Forms.Form -Property @{ Text = "Perecix trial window"; ClientSize = "420,150"; StartPosition = "Manual"; Location = "60,60" }
+$form = New-Object Windows.Forms.Form -Property @{ Text = "Perecix trial window"; ClientSize = "420,150"; StartPosition = "Manual"; Location = "560,500" }
 $name = New-Object Windows.Forms.TextBox -Property @{ AccessibleName = "Name"; Left = 12; Top = 12; Width = 390 }
 $other = New-Object Windows.Forms.TextBox -Property @{ AccessibleName = "Other"; Text = "old"; Left = 12; Top = 48; Width = 390 }
 $save = New-Object Windows.Forms.Button -Property @{ Text = "Save"; Left = 12; Top = 92; Width = 120; Height = 34 }
