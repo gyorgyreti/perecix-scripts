@@ -18,9 +18,46 @@ pub fn is_in(field: &str, t: &str) -> bool {
     lines(field).contains(lines(t).trim_end()) || !b.is_empty() && a.contains(&b)
 }
 
+/// Whether what was pasted has got into the field: `Some(true)` it has, `Some(false)` the field does not tell, `None` it has not
+/// (yet). A field with a password tells at most whether it is empty (`was_filled`, `is_filled`).
+pub fn pasted(copied: &str, before: Option<&str>, after: Option<&str>, was_filled: Option<bool>, is_filled: Option<bool>) -> Option<bool> {
+    let Some(after) = after else {
+        return match (was_filled, is_filled) {
+            (Some(false), Some(true)) => Some(true),
+            (_, Some(false)) => None,
+            _ => Some(false),
+        };
+    };
+    let changed = before != Some(after);
+    // A picture, or a table: it is enough that something has changed.
+    let there = !can_be_read_back(copied) || is_in(after, copied) || after.chars().count() >= 190_000;
+    match (there, changed) {
+        (true, true) => Some(true),
+        // It was in it before too.
+        (true, false) if !after.trim().is_empty() => Some(false),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_was_pasted_has_to_get_there() {
+        let field = |copied: &str, before: &str, after: &str| pasted(copied, Some(before), Some(after), None, None);
+        assert_eq!(field("pasted űrlap", "", "pasted űrlap"), Some(true));
+        assert_eq!(field("pasted űrlap", "", ""), None);
+        assert_eq!(field("pasted űrlap", "old", "old"), None);
+        assert_eq!(field("pasted űrlap", "old", "something else"), None);
+        assert_eq!(field("old", "old", "old"), Some(false), "it was in it before too");
+        assert_eq!(field("old", "old", "oldold"), Some(true));
+        assert_eq!((field("", "a", "b"), field("", "", ""), field("a\tb", "", "a b")), (Some(true), None, Some(true)));
+        // With a password: only whether there is anything in it.
+        let secret = |was, is| pasted("made up", None, None, was, is);
+        assert_eq!((secret(Some(false), Some(true)), secret(Some(false), Some(false)), secret(Some(true), Some(false))), (Some(true), None, None));
+        assert_eq!((secret(Some(true), Some(true)), secret(None, None), secret(None, Some(true))), (Some(false), Some(false), Some(false)));
+    }
 
     #[test]
     fn names() {

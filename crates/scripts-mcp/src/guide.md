@@ -67,8 +67,8 @@ result(summary=summary.text)
 - `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()` waits for the one in which Windows asks for a password, also for that of a work or school account (a web page: its field may come later, so `w.password().wait(timeout=30)` first).
   Then `w.button("Save").click()`, `w.field("Name").type("…")`, `.paste()`, `.clear()`, `.wait()`, `.exists()`, `.text`,
   `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")` (on a Mac `"Cmd+S"`), `w.wait_closed()`, `w.wait_connected()` for a remote desktop (Windows only).
-- `.type("…")` reads the field back, and it is an error if the text is not in it. `check=False` is for a field that turns it into
-  something else. A password can't be read back.
+- `.type("…")` and `.paste()` read the field back, and it is an error if the text is not in it. `check=False` is for a field that
+  turns it into something else. A password can't be read back: at most it is seen that the field is not empty.
 - `safe.copy("<entry>", "password")` (or `"username"`, `"code"`) presses the copy button of Perecix Safe; then `.paste()`. A step
   that uses the Safe never goes to an AI.
 - `script.run("<id>", input=…)`, `wait(seconds)`, `wait_file(path)`, `notify(text)`, `clipboard.set/get/clear`, `log(…)`.

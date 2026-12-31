@@ -183,6 +183,10 @@ impl Thing {
         }
         self.pattern::<IUIAutomationTextPattern>(UIA_TextPatternId).and_then(|p| read(unsafe { p.DocumentRange().and_then(|r| r.GetText(200_000)) }))
     }
+    /// Whether there is anything in a field for a password. Windows does not tell it in a way that can be relied on.
+    pub fn filled(&self) -> Option<bool> {
+        None
+    }
 }
 
 #[cfg(test)]

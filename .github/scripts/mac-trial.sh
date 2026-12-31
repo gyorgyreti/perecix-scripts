@@ -71,8 +71,10 @@ screencapture -x screenshots/2-review.png || true
 [ ! -e "$OUT" ] || fail "it ran without being approved"
 press "Approve"
 press "=Start"   # the list beside it has "Start: <name>" for each script
-until_ 60 test -s "$OUT" || fail "the script has not done its work"
-[ "$(cat "$OUT")" = "Árvíztűrő 12|pasted űrlap" ] || fail "the script has written: $(cat "$OUT")"
+# Only made-up texts are in this window and on the clipboard of this machine.
+lost() { screencapture -x screenshots/lost.png || true; cat "$OUT.log" || true; "$T" why $form || true; fail "$1"; }
+until_ 60 test -s "$OUT" || lost "the script has not done its work"
+[ "$(cat "$OUT")" = "Árvíztűrő 12|pasted űrlap" ] || lost "the script has written: $(cat "$OUT")"
 sleep 2
 screencapture -x screenshots/3-done.png || true
 kill $form

@@ -247,10 +247,14 @@ impl Desk {
                 match what {
                     "clear" => {
                         if !typing::clear(w)? {
+                            let before = t.written();
                             input::select_all()?;
                             input::delete()?;
-                            // It may get to the keys late, and what is written next must not be deleted.
-                            poll(act, 1.0, || Ok(t.written().is_none_or(|f| f.trim().is_empty()).then_some(())))?;
+                            // It may get to the keys late, and what is written next must not be deleted. An empty field may show
+                            // something of its own, such as the places of a date.
+                            if poll(act, 2.0, || Ok(t.written().is_none_or(|f| f.trim().is_empty()).then_some(())))?.is_none() && t.written() == before {
+                                return Err(ActError::new("the field could not be emptied"));
+                            }
                         }
                     }
                     "type" => {
@@ -263,10 +267,10 @@ impl Desk {
                         }
                     }
                     _ => {
-                        input::paste()?;
-                        // The other program reads the clipboard only now.
-                        std::thread::sleep(Duration::from_millis(400));
+                        let arrived = self.paste(act, w, &t, m["check"] != false);
+                        // Also after an error: what has come from the Safe does not stay there.
                         self.forget(None);
+                        arrived?;
                     }
                 }
             }
@@ -304,6 +308,29 @@ impl Desk {
         }
         input::wait_for_hands();
         Ok(())
+    }
+
+    /// Pastes, and looks whether it has got there. What is on the clipboard is only compared here: it never gets into an error.
+    fn paste(&self, act: &Act, w: Win, t: &Thing, check: bool) -> Result<(), ActError> {
+        let copied = clip::text().unwrap_or_default();
+        let (before, was_filled) = (t.written(), t.filled());
+        input::paste()?;
+        let start = Instant::now();
+        let seen = poll(act, 3.0, || {
+            // The other program reads the clipboard only now.
+            if start.elapsed() < Duration::from_millis(400) {
+                return Ok(None);
+            }
+            Ok(if check && w.exists() { text::pasted(&copied, before.as_deref(), t.written().as_deref(), was_filled, t.filled()) } else { Some(true) })
+        })?;
+        match seen {
+            Some(true) => Ok(()),
+            Some(false) => {
+                act.event("paste-unknown", None);
+                Ok(())
+            }
+            None => Err(ActError::new("what was pasted did not get into the field")),
+        }
     }
 
     fn type_into(&self, act: &Act, w: Win, text: &str) -> Result<(), ActError> {

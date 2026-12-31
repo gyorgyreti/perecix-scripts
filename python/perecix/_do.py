@@ -184,9 +184,11 @@ class Element:
         self._do("double_click")
         return self
 
-    def paste(self) -> "Element":
-        """Puts there what is on the clipboard. If that has come from the Safe, the clipboard is emptied right after it."""
-        self._do("paste")
+    def paste(self, *, check: bool = True) -> "Element":
+        """Puts there what is on the clipboard. If that has come from the Safe, the clipboard is emptied right after it. Looks at
+        the field afterwards: if it did not get there, that is an error. `check=False` is for a field that turns it into something
+        else. A field that does not tell what is in it, such as one for a password, may only be mentioned in the log."""
+        self._do("paste", check=check)
         return self
 
     def type(self, text: str, *, check: bool = True) -> "Element":

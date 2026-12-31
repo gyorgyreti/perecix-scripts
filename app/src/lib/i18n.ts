@@ -224,6 +224,7 @@ export const texts = {
   evFailed: ['Hibával leállt', 'Ended with an error'],
   evStopped: ['Leállítva', 'Stopped'],
   evMouseTaken: ['Más is használja az egeret', 'Somebody else uses the mouse too'],
+  evPasteUnknown: ['Beillesztett, de a mező nem árulja el, hogy odaért-e', 'Pasted, but the field does not tell whether it got there'],
 
   approvalBar: ['Amíg nem hagyod jóvá, nem fut.', 'It can’t run until you approve it.'],
   approvalBarMore: ['Jóváhagyni csak itt, ebben az ablakban lehet. Az AI nem tudja MCP-n megtenni.', 'You can approve it only here, in this window. An AI can’t do it through MCP.'],

@@ -83,6 +83,7 @@ pub fn own_window_trial(title: &str) -> Result<(), String> {
     same("focus", name.focus().is_ok(), true)?;
     let secret = get("password", None)?;
     same("a password is not read", (secret.password, secret.text().is_err(), secret.written()), (true, true, None))?;
+    same("only whether there is anything in it", secret.filled(), Some(true))?;
     same("a disabled button", get("button", Some("Not now"))?.enabled, false)?;
     let b = get("button", Some("Save"))?;
     let (x, y) = b.middle().ok_or("the button has no place")?;

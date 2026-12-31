@@ -41,7 +41,7 @@ export const keys = (combo: string) => combo.split('+').map((p) => (mac() && SIG
 
 const EVENTS: Record<string, Key> = {
   started: 'evStarted', next: 'evNext', retry: 'evRetry', 'turn-ai': 'evTurnAi', 'turn-you': 'evTurnYou', 'to-ai': 'evToAi', 'to-you': 'evToYou', 'ai-late': 'evAiLate', taken: 'evTaken', answered: 'evAnswered',
-  again: 'evAgain', 'given-up': 'evGivenUp', 'step-done': 'evStepDone', 'step-failed': 'evStepFailed', 'step-skipped': 'evStepSkipped', done: 'evDone', failed: 'evFailed', stopped: 'evStopped', 'mouse-taken': 'evMouseTaken',
+  again: 'evAgain', 'given-up': 'evGivenUp', 'step-done': 'evStepDone', 'step-failed': 'evStepFailed', 'step-skipped': 'evStepSkipped', done: 'evDone', failed: 'evFailed', stopped: 'evStopped', 'mouse-taken': 'evMouseTaken', 'paste-unknown': 'evPasteUnknown',
 };
 const HOLDS: Record<string, Key> = { safe: 'evHoldSafe', mouse: 'evHoldMouse', locked: 'evHoldLocked', accessibility: 'evHoldTrust' };
 const PEOPLE = ['started', 'answered', 'again', 'given-up'];

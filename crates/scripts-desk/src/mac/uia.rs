@@ -235,4 +235,9 @@ impl Thing {
         }
         self.e.text("AXValue")
     }
+    /// Whether there is anything in a field for a password, if it tells. What it gives is only as many dots, and even their number
+    /// goes no further.
+    pub fn filled(&self) -> Option<bool> {
+        if self.password { self.e.text("AXValue").map(|v| !v.is_empty()) } else { None }
+    }
 }
