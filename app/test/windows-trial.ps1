@@ -45,12 +45,13 @@ function Main {
   $named = New-Object Windows.Automation.PropertyCondition $A::NameProperty, "Perecix Scripts"
   foreach ($w in $A::RootElement.FindAll("Children", $named)) { if ((Get-Process -Id $w.Current.ProcessId).ProcessName -eq "perecix-scripts") { return $w } }
 }
-function Find($text, $kind = "Button") {
+function Find($text, $kind = "Button", $whole = $false) {
   $w = Main; if (-not $w) { return }
   $of = New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::$kind)
   foreach ($e in $w.FindAll("Descendants", $of)) {
     try {
-      if (-not $e.Current.Name.Trim().StartsWith($text) -or -not $e.Current.IsEnabled) { continue }
+      $name = $e.Current.Name.Trim()
+      if (-not $(if ($whole) { $name -eq $text } else { $name.StartsWith($text) }) -or -not $e.Current.IsEnabled) { continue }
       if (-not $e.Current.IsOffscreen) { return $e }
       $e.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     } catch {}
@@ -61,10 +62,10 @@ function Press($x, $y) {
   [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80; [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
   Start-Sleep -Milliseconds 500
 }
-function Click($text, $kind = "Button", $seconds = 30) {
-  if (-not (Until $seconds { $script:found = Find $text $kind; $script:found })) { Fail "it is not in the window: $text" }
+function Click($text, $kind = "Button", $seconds = 30, [switch]$Whole) {
+  if (-not (Until $seconds { $script:found = Find $text $kind $Whole; $script:found })) { Fail "it is not in the window: $text" }
   Start-Sleep -Milliseconds 500  # it may still move
-  $r = (Find $text $kind).Current.BoundingRectangle
+  $r = (Find $text $kind $Whole).Current.BoundingRectangle
   Press ($r.X + $r.Width / 2) ($r.Y + $r.Height / 2)
 }
 function Front {
@@ -146,7 +147,7 @@ foreach ($s in @("Fill in", "saved", "Árvíztűrő 12|pasted űrlap"), @("Sign 
   Shot "2-$($s[1])-review"
   if (Test-Path "$out-$($s[1]).txt") { Fail "it ran without being approved" }
   Click "Approve"
-  Click "Start"
+  Click "Start" -Whole  # the list beside it has "Start: <name>" for each script
   $f = "$out-$($s[1]).txt"
   if (-not (Until 60 { Test-Path $f })) { Fail "the script '$($s[0])' has not done its work" }
   Start-Sleep 3

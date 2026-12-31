@@ -53,8 +53,9 @@ it starts without asking.
 - **A new script:** the + button, or put a `.py` file into `Perecix Scripts` in your user folder. The file next to it named
   `<name>.schema.json` describes its inputs, and the app makes a form from it.
 - **Trying it:** *Try step by step* stops before each step.
-- **An AI:** Settings → AIs (MCP) copies the command that adds the app to Claude Code or Codex. Other programs that know MCP
-  work too: the command is `perecix-scripts-mcp.exe` in the app's folder.
+- **An AI:** Settings → AIs (MCP) copies a message: paste it to the AI, which then sets up the connection for itself. Where
+  the `claude` or `codex` command is available in the terminal, a command to copy does it too. Other programs that know MCP work
+  too: the command is `perecix-scripts-mcp.exe` in the app's folder.
 - **The tab** at the edge of the screen starts your favourites, and the small bar at the top tells when it is your turn.
 
 ## Development

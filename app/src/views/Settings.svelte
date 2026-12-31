@@ -35,6 +35,8 @@
     busy = '';
   }
   const set = (patch: Partial<Settings>) => run('', () => api.settings(patch));
+  // Works without the `claude` and `codex` commands too, which the desktop apps don't put on the PATH.
+  const message4ai = $derived(t('aiMessage', app.info.mcp_command));
   const COMMANDS = $derived([
     ['Claude Code', `claude mcp add --scope user perecix-scripts -- "${app.info.mcp_command}"`],
     ['Codex', `codex mcp add perecix-scripts -- "${app.info.mcp_command}"`],
@@ -93,6 +95,9 @@
         </SettingsRow>
       {/each}
       <SettingsRow text={t('addAi')} hint={t('addAiHint')} buttons>
+        <button class="btn small" title={message4ai} onclick={() => copy('message', message4ai)}><Icon name={copied === 'message' ? 'check' : 'copy'} size={14} />{t(copied === 'message' ? 'copied' : 'messageForAi')}</button>
+      </SettingsRow>
+      <SettingsRow text={t('addByCommand')} hint={t('addByCommandHint')} buttons>
         {#each COMMANDS as [name, text]}<button class="btn small" title={text} onclick={() => copy(name, text)}><Icon name={copied === name ? 'check' : 'copy'} size={14} />{copied === name ? t('copied') : name}</button>{/each}
       </SettingsRow>
     </SettingsCard>

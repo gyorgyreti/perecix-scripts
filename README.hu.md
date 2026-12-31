@@ -53,8 +53,8 @@ lehetőséget, akkor kérdés nélkül indul.
 - **Új script:** a + gomb, vagy tegyél egy `.py` fájlt a felhasználói mappád `Perecix Scripts` mappájába. A mellette lévő
   `<név>.schema.json` írja le a bemeneteit, ebből készít az app űrlapot.
 - **Kipróbálás:** a *Próba lépésenként* minden lépés előtt megáll.
-- **AI:** a Beállítások → AI-k (MCP) oldal kimásolja azt a parancsot, amely az appot hozzáadja a Claude Code-hoz vagy a
-  Codexhez. Más, MCP-t ismerő program is jó: a parancs az app mappájában lévő `perecix-scripts-mcp.exe`.
+- **AI:** a Beállítások → AI-k (MCP) oldal kimásol egy üzenetet: illeszd be az AI-nak, és az beállítja magának a kapcsolatot.
+  Ha a `claude` vagy a `codex` parancs elérhető a terminálban, egy kimásolható parancs is megteszi. Más, MCP-t ismerő program is jó: a parancs az app mappájában lévő `perecix-scripts-mcp.exe`.
 - **A fül** a képernyő szélén a kedvenceidet indítja, a felső kis sáv pedig szól, ha te következel.
 
 ## Fejlesztés

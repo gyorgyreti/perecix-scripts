@@ -414,6 +414,8 @@ def main():
                 app.go(f"settings/{page}")
                 app.sees("Beállítások")
                 app.shot(f"settings-{page}")
+                if page == "ai":
+                    app.sees("Üzenet az AI-nak", "Hozzáadás paranccsal")
             app.call("set_settings", patch={"theme": "dark", "language": "en"})
             app.go("script/release")
             app.sees("Favourite" if False else "Steps", "at the same time")
