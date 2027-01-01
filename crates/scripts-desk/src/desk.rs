@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use parking_lot::{Condvar, Mutex};
-use scripts_core::engine::{Act, ActError, Identity};
+use scripts_core::engine::{Act, ActError, Identity, UNREADABLE};
 use serde_json::{json, Value};
 
 use crate::reader::Reader;
@@ -48,6 +48,26 @@ fn poll<T>(act: &Act, timeout: f64, mut f: impl FnMut() -> Result<Option<T>, Act
             return Ok(None);
         }
         std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// Like `poll`, for what is read from a window. One that is opening, closing or drawing itself can't be read for a moment: only
+/// if it could not be read at all is it an error. So `f` may only look, never press or type.
+fn look<T>(act: &Act, timeout: f64, mut f: impl FnMut() -> Result<Option<T>, ActError>) -> Result<Option<T>, ActError> {
+    let (mut was_read, mut unread) = (false, None);
+    let seen = poll(act, timeout, || match f() {
+        Err(e) if e.code == UNREADABLE => {
+            unread = Some(e);
+            Ok(None)
+        }
+        r => {
+            was_read = true;
+            r
+        }
+    })?;
+    match unread {
+        Some(e) if seen.is_none() && !was_read => Err(e),
+        _ => Ok(seen),
     }
 }
 
@@ -245,11 +265,21 @@ impl Desk {
         let (kind, name) = (m["kind"].as_str().unwrap_or("item"), m["name"].as_str());
         let uia = Uia::new()?;
         if what == "exists" {
-            return Ok((w.exists() && uia.find(w, kind, name)?.is_some_and(|t| !t.offscreen)).into());
+            // While the window changes, Windows may leave out a part of it without an error, so one look is not enough for a no.
+            let mut missed = 0;
+            let there = look(act, 10.0, || {
+                if !w.exists() {
+                    return Ok(Some(false));
+                }
+                let there = uia.find(w, kind, name)?.is_some_and(|t| !t.offscreen);
+                missed += 1;
+                Ok((there || missed == 3).then_some(there))
+            })?;
+            return Ok((there == Some(true)).into());
         }
         let missing = || ActError::new(format!("there is no such {kind} in the window: {}", name.unwrap_or("-")));
         // What has just been opened may still be drawing itself.
-        let t = poll(act, if what == "wait" { timeout } else { 10.0 }, || {
+        let t = look(act, if what == "wait" { timeout } else { 10.0 }, || {
             if !w.exists() {
                 return Err(ActError::new("the window has been closed"));
             }

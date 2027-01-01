@@ -1,3 +1,4 @@
+import { errorText } from './errors';
 import type { Line, Run, StartError } from './api';
 import { app, t } from './info.svelte';
 import type { Key } from './i18n';
@@ -47,7 +48,7 @@ const HOLDS: Record<string, Key> = { safe: 'evHoldSafe', 'safe-allow': 'evHoldSa
 const PEOPLE = ['started', 'answered', 'again', 'given-up'];
 
 export function line(l: Line): string {
-  if (l.level !== 'event') return l.text;
+  if (l.level !== 'event') return l.level === 'error' ? errorText(l.text) : l.text;
   const key = l.text === 'hold' ? HOLDS[l.data ?? ''] : EVENTS[l.text];
   return key ? t(key, PEOPLE.includes(l.text) ? who(l.data ?? '') : (l.data ?? '')) : l.text;
 }

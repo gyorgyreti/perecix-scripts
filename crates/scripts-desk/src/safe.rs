@@ -85,7 +85,17 @@ pub fn press(uia: &Uia, entry: &str, field: &str, wait: impl FnOnce(&mut dyn FnM
     if !LABELS.iter().any(|l| l.0 == field) {
         return Err(ActError::new(format!("from the Safe username, password or code can be copied, not {field}")));
     }
-    let read = || window().and_then(|w| uia.things(w).ok()).unwrap_or_default();
+    let read = || {
+        // While it draws itself it can't be read for a moment, which does not mean that there is nothing in it.
+        let end = Instant::now() + Duration::from_secs(2);
+        loop {
+            match window().map(|w| uia.things(w)) {
+                Some(Ok(t)) => return t,
+                Some(Err(_)) if Instant::now() < end && !stopped() => std::thread::sleep(Duration::from_millis(100)),
+                _ => return Vec::new(),
+            }
+        }
+    };
     let list = |t: &Thing| t.kind == BUTTON && PASSWORDS.iter().any(|p| t.name.starts_with(p));
     // The page needs a moment to appear.
     until(stopped, 8, &mut || read().iter().any(|t| t.password || list(t)))?;

@@ -6,6 +6,7 @@
   import { data, inside, watchRun } from '../lib/data.svelte';
   import Flow from '../lib/Flow.svelte';
   import { clock, line, span, when, who, whyNot } from '../lib/format';
+  import { errorText } from '../lib/errors';
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
   import { counts } from '../lib/look';
@@ -67,7 +68,7 @@
 
   {#if error}<MessageBar kind="bad">{error}</MessageBar>{/if}
   {#if run.state === 'done'}<MessageBar kind="ok"><b>{t('barDone')}</b></MessageBar>
-  {:else if run.state === 'failed'}<MessageBar kind="bad"><b>{t('barFailed')}</b> {run.error}</MessageBar>
+  {:else if run.state === 'failed'}<MessageBar kind="bad"><b>{t('barFailed')}</b> {errorText(run.error)}</MessageBar>
   {:else if run.state === 'stopped'}<MessageBar kind="warn"><b>{t('barStopped')}</b></MessageBar>
   {:else if run.state === 'interrupted'}<MessageBar kind="warn"><b>{t('barInterrupted')}</b></MessageBar>
   {:else if run.state === 'you'}<MessageBar kind="warn"><b>{t('barYou')}</b> {t('barYouMore')}</MessageBar>

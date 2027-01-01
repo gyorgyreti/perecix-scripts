@@ -30,7 +30,7 @@ pub struct Thing {
 }
 
 fn failed(e: windows::core::Error) -> ActError {
-    ActError::new(format!("the window could not be read: {}", e.message()))
+    ActError::unreadable(&e.message())
 }
 
 fn is_kind(kind: &str, t: &Thing) -> bool {

@@ -152,7 +152,7 @@ impl Uia {
 
     /// Everything in the window, in the order it is read.
     pub fn things(&self, w: Win) -> Result<Vec<Thing>, ActError> {
-        let e = w.el().filter(|_| w.exists()).ok_or_else(|| ActError::new("the window could not be read"))?;
+        let e = w.el().filter(|_| w.exists()).ok_or_else(|| ActError::unreadable(""))?;
         wake(w.pid());
         let mut r = Reader { names: Names::new(&ASKED), end: Instant::now() + LONGEST, frame: e.frame(), out: Vec::new() };
         for c in e.many("AXChildren") {

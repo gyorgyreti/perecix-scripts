@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from './errors';
   // What has to be done now in a run, by the user or by an AI, and the buttons of the user for it.
   import { api, errText, type Run, type Step, type Values } from './api';
   import Icon from './Icon.svelte';
@@ -40,7 +41,7 @@
     <h3>{title ? `${run.name}: ` : ''}{step.name}</h3>
     <dl>
       {#if turn.text}<dt>{t('task')}</dt><dd>{turn.text}</dd>{/if}
-      {#if turn.error}<dt>{t('error')}</dt><dd class="bad">{turn.error}</dd>{/if}
+      {#if turn.error}<dt>{t('error')}</dt><dd class="bad">{errorText(turn.error)}</dd>{/if}
       {#if !mine && returns.length}<dt>{t('givesBack')}</dt><dd>{returns.map(([k, v]) => v || k).join(', ')}</dd>{/if}
     </dl>
     {#if untold}<p>{t(nobody ? 'noAi' : 'tellAi')}</p>{/if}

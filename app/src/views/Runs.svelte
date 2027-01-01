@@ -4,6 +4,7 @@
   import { over, type Run } from '../lib/api';
   import { data, inside } from '../lib/data.svelte';
   import { RUN_STATE, span, when, who } from '../lib/format';
+  import { errorText } from '../lib/errors';
   import Icon, { type Name } from '../lib/Icon.svelte';
   import { t } from '../lib/info.svelte';
   import { counts } from '../lib/look';
@@ -27,7 +28,7 @@
     {#each list as r (r.id)}
       <button onclick={() => go(`run/${r.id}`)}>
         <span class="sign {cls(r)}"><Icon name={ICON[r.state]} /></span>
-        <span class="what"><b>{r.name}</b><small>{[t(RUN_STATE[r.state]), over(r.state) ? r.error : counts(r), r.stepwise ? t('trial') : ''].filter(Boolean).join(' · ')}</small></span>
+        <span class="what"><b>{r.name}</b><small>{[t(RUN_STATE[r.state]), over(r.state) ? errorText(r.error) : counts(r), r.stepwise ? t('trial') : ''].filter(Boolean).join(' · ')}</small></span>
         <small>{t('startedBy', who(r.by))}<br />{when(r.started)} · {span(r.work_ms / 1000)}</small>
       </button>
     {/each}

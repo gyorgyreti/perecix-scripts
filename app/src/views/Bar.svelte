@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { api, on, type Run, type Step } from '../lib/api';
   import { data, inside, startData } from '../lib/data.svelte';
+  import { errorText } from '../lib/errors';
   import Icon, { type Name } from '../lib/Icon.svelte';
   import { t } from '../lib/info.svelte';
 
@@ -41,7 +42,7 @@
     {@const hold = x.step.turn!.why === 'hold' ? HOLD[x.step.turn!.text] : undefined}
     <div class="bar" role="alert">
       <span class="sign warn"><Icon name={hold?.icon ?? 'hand'} /></span>
-      <span class="what"><b>{t('stYou')}: {hold ? t(hold.text) : x.step.name}</b><small>{x.run.name} · {hold ? t(hold.more) : x.step.turn!.error || x.step.turn!.text}</small></span>
+      <span class="what"><b>{t('stYou')}: {hold ? t(hold.text) : x.step.name}</b><small>{x.run.name} · {hold ? t(hold.more) : errorText(x.step.turn!.error) || x.step.turn!.text}</small></span>
       {#if x.step.turn!.text.startsWith('safe') && hold}<button class="btn small primary" onclick={() => api.showSafe()}>{t('openSafe')}</button>
       {:else if x.step.turn!.text === 'accessibility' && hold}<button class="btn small primary" onclick={() => api.askForTrust()}>{t('allowIt')}</button>
       {:else if x.step.turn!.text === 'mouse' && hold}<button class="btn small primary" onclick={() => api.answer(x.run.id, x.step.id, 'done')}>{t('goOn')}</button>

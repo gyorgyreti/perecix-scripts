@@ -36,7 +36,15 @@ pub struct ActError {
     pub text: String,
 }
 
+/// The code of `ActError::unreadable`.
+pub const UNREADABLE: &str = "unreadable";
+
 impl ActError {
+    /// Nothing could be seen in a window now. While it opens, closes or draws itself this passes, so it is worth looking again.
+    pub fn unreadable(why: &str) -> Self {
+        let why = if why.is_empty() { String::new() } else { format!(": {why}") };
+        Self { code: UNREADABLE, text: format!("the window could not be read{why}") }
+    }
     pub fn new(text: impl Into<String>) -> Self {
         Self { code: "", text: text.into() }
     }
