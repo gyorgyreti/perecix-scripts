@@ -90,6 +90,8 @@ pub fn show(app: &AppHandle, act: &Act, m: &Value) -> Result<Value, ActError> {
     };
     let url: Url = format!("{SCHEME}://localhost/{number}").parse().map_err(|_| ActError::new("no address"))?;
     let opened = match there {
+        // Here the address is taken as it is; at opening it is Tauri that writes it in the way of Windows.
+        Some(w) if cfg!(windows) => w.navigate(format!("http://{SCHEME}.localhost/{number}").parse().map_err(|_| ActError::new("no address"))?),
         Some(w) => w.navigate(url),
         None => open(app, &label, &name, url, (m["width"].as_f64().unwrap_or(1000.0), m["height"].as_f64().unwrap_or(740.0))),
     };

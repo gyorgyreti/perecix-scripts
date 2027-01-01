@@ -41,8 +41,9 @@ if ((Test-Path $dir) -or (Test-Path $data)) { Fail "it is already on this comput
 
 # --- the app's window, seen as a screen reader sees it, and clicked with the mouse ---
 $A = [Windows.Automation.AutomationElement]
+$title = "Perecix Scripts"
 function Main {
-  $named = New-Object Windows.Automation.PropertyCondition $A::NameProperty, "Perecix Scripts"
+  $named = New-Object Windows.Automation.PropertyCondition $A::NameProperty, $script:title
   foreach ($w in $A::RootElement.FindAll("Children", $named)) { if ((Get-Process -Id $w.Current.ProcessId).ProcessName -eq "perecix-scripts") { return $w } }
 }
 function Find($text, $kind = "Button", $whole = $false) {
@@ -77,7 +78,7 @@ function Front {
   Press ($r.X + $r.Width / 4) ($r.Y + 20)
 }
 
-# --- installing, with two made-up scripts already in the folder ---
+# --- installing, with three made-up scripts already in the folder ---
 New-Item -ItemType Directory -Force $files | Out-Null
 $head = "# /// script`n# requires-python = `">=3.13`"`n# dependencies = []`n#`n# [tool.perecix]`n# name = `"{0}`"`n# description = `"Trial`"`n# version = 1`n# systems = [`"windows`"]`n# uses = [{1}]`n# ///`n`n"
 $fill = ($head -f "Fill in", '"ui:Perecix trial window", "clipboard"') + @'
@@ -106,6 +107,16 @@ with step("Signing in"):
     w.press("Enter")
     w.wait_closed()
 '@
+$own = ($head -f "Own page", '') + @'
+import pathlib, tempfile
+from perecix import page, step
+
+HTML = "<h1>Trial</h1><button class='btn'></button><script>const b = document.querySelector('button'); b.textContent = perecix.data; b.onclick = () => perecix.done(perecix.data + ' pressed')</script>"
+with step("Asking"):
+    got = [page.show(HTML, name, width=640, height=420) for name in ("First", "Second")]
+pathlib.Path(tempfile.gettempdir(), "perecix-trial-page.txt").write_text("|".join(map(str, got)))
+'@
+[IO.File]::WriteAllText("$files\own.py", ($own -replace "`r", ""))
 [IO.File]::WriteAllText("$files\fill.py", ($fill -replace "`r", ""))
 [IO.File]::WriteAllText("$files\sign.py", ($sign -replace "`r", ""))
 
@@ -158,6 +169,23 @@ foreach ($s in @("Fill in", "saved", "Árvíztűrő 12|pasted űrlap"), @("Sign 
 }
 $window | Stop-Process
 Ok "a script writes, pastes and clicks in another window, and fills in Windows' own password window"
+
+# --- a script's own window, in the app that runs as administrator: the second page comes in the place of the first ---
+Front
+Click "For approval"
+Click "Own page"
+Start-Sleep 2
+Click "Approve"
+Click "Start" -Whole
+$title = "Own page – Perecix Scripts"
+Click "First"
+Click "Second"
+if (-not (Until 30 { Test-Path "$out-page.txt" })) { Fail "the script's own window has given nothing back" }
+$got = [IO.File]::ReadAllText("$out-page.txt")
+if ($got -ne "First pressed|Second pressed") { Fail "the script's own window has given back: $got" }
+if (-not (Until 15 { -not (Main) })) { Fail "the script's own window stayed open" }
+$title = "Perecix Scripts"
+Ok "a script opens its own window, and gets back what was pressed in it"
 
 # --- starting with the computer: a scheduled task, as administrator ---
 Front

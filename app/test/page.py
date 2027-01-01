@@ -71,7 +71,7 @@ HTML = """<h1>Zárt</h1><div id="x"></div><a href="http://HOST/link">ki</a>
     await attempt('eval', () => eval('1'));
     for (const c of ['get_info', 'list_scripts', 'quit', 'approve_script', 'plugin:window|close', 'plugin:event|listen']) await attempt(c, () => window.__TAURI_INTERNALS__.invoke(c, {}).catch((e) => 'no: ' + e));
     await attempt('window', () => { const w = window.open(url('window')); return w ? 'open' : 'no'; });
-    await attempt('form', () => { const f = document.body.appendChild(Object.assign(document.createElement('form'), { action: url('form'), method: 'post' })); f.submit(); return 'sent'; });
+    await attempt('form', () => { const f = document.body.appendChild(Object.assign(document.createElement('form'), { action: url('form'), method: 'post' })); f.submit(); return new Promise((r) => setTimeout(r, 500, 'sent')); });
     await attempt('late', () => fetch('/done/0', { method: 'POST', body: '"old"' }).then((r) => r.status));
     await attempt('away', () => { document.querySelector('a').click(); location.href = url('away'); return new Promise((r) => setTimeout(r, 700, 'still here')); });
     out.title = document.querySelector('h1').innerText;
