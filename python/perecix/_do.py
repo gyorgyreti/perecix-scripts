@@ -270,6 +270,11 @@ class _Safe:
         asked to open it."""
         _act("safe.copy", entry=entry, field=what)
 
+    def get(self, entry: str, what: str = "password") -> str:
+        """Reads it from Perecix Safe (`username`, `password`, `code`, or the name of the entry's own field), if the user has allowed it
+        there for this script. The app takes it out of everything the script prints, returns or fails with."""
+        return _act("safe.get", entry=entry, field=what)
+
 
 class _Clipboard:
     def clear(self) -> None:

@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use parking_lot::{Condvar, Mutex};
-use scripts_core::engine::{Act, ActError};
+use scripts_core::engine::{Act, ActError, Identity};
 use serde_json::{json, Value};
 
+use crate::reader::Reader;
 use crate::uia::{Thing, Uia};
 use crate::win::{self, Win};
 use crate::{clip, input, safe, text, typing, web};
@@ -29,6 +30,7 @@ pub struct Desk {
     free: Condvar,
     windows: Mutex<HashMap<u64, (String, Win)>>,
     secret: Mutex<Option<Secret>>,
+    reader: Reader,
 }
 
 type Answer = Result<Value, ActError>;
@@ -50,6 +52,11 @@ fn poll<T>(act: &Act, timeout: f64, mut f: impl FnMut() -> Result<Option<T>, Act
 }
 
 impl Desk {
+    /// `safe`: the channel of a Safe made for a trial.
+    pub fn new(safe: Option<String>) -> Self {
+        Self { reader: Reader::new(safe), ..Self::default() }
+    }
+
     pub fn act(&self, act: &Act, what: &str, m: &Value) -> Answer {
         win::com();
         let free = act.step.is_none();
@@ -64,7 +71,7 @@ impl Desk {
     fn one(&self, act: &Act, what: &str, m: &Value) -> Answer {
         let text = |k: &str| m[k].as_str().unwrap_or_default();
         let timeout = m["timeout"].as_f64().unwrap_or(20.0);
-        if ["ui.", "window.", "element.", "safe."].iter().any(|k| what.starts_with(k)) || (what == "http" && m["auth"].is_string()) {
+        if ["ui.", "window.", "element."].iter().any(|k| what.starts_with(k)) || what == "safe.copy" {
             self.trusted(act)?;
         }
         match what {
@@ -103,6 +110,15 @@ impl Desk {
                 self.copy_from_safe(act, entry, text("field"))?;
                 Ok(Value::Null)
             }
+            "safe.get" => {
+                let entry = text("entry");
+                self.may_read(act, entry)?;
+                if act.identity().is_none() {
+                    return Err(ActError::new("a script can read from the Safe only as the user has approved it: approve it first"));
+                }
+                let old = || ActError::new("Perecix Safe can't be read: it has to be 1.3.0 or newer, with Settings › Apps turned on");
+                self.reader.read(act, entry, m["field"].as_str().unwrap_or("password"))?.map(Value::from).ok_or_else(old)
+            }
             "clipboard.clear" => clip::clear().map(|()| Value::Null),
             "clipboard.set" | "clipboard.get" if !act.meta().uses.iter().any(|u| u == "clipboard") => Err(ActError::not_allowed("clipboard")),
             "clipboard.set" => clip::set(text("text")).map(|()| Value::Null),
@@ -113,8 +129,17 @@ impl Desk {
                 Ok(clip::text()?.into())
             }
             "http" => web::request(act, m, |entry| {
+                self.may_read(act, entry)?;
+                if let Some(p) = self.reader.read(act, entry, "password")? {
+                    return Ok(p);
+                }
+                // An older Safe, or it is turned off there: with its copy button, as a hand would.
+                self.trusted(act)?;
                 self.copy_from_safe(act, entry, "password")?;
                 let p = clip::text();
+                if let Ok(p) = &p {
+                    act.hide(p);
+                }
                 self.forget(None);
                 self.let_go(&act.run_id(), act.step.as_deref().unwrap_or_default());
                 p
@@ -386,11 +411,16 @@ impl Desk {
 
     // ---- The Safe
 
-    fn copy_from_safe(&self, act: &Act, entry: &str, field: &str) -> Result<(), ActError> {
+    fn may_read(&self, act: &Act, entry: &str) -> Result<(), ActError> {
         if entry.trim().is_empty() || !act.meta().may("safe", entry) {
             return Err(ActError::not_allowed(&format!("safe:{entry}")));
         }
         act.secret();
+        Ok(())
+    }
+
+    fn copy_from_safe(&self, act: &Act, entry: &str, field: &str) -> Result<(), ActError> {
+        self.may_read(act, entry)?;
         self.take(act)?;
         let uia = Uia::new()?;
         let number = safe::copy(&uia, entry, field, |ready| act.hold("safe", ready), &|| act.stopped())?;
@@ -419,7 +449,12 @@ impl Desk {
         self.let_go(run, step);
     }
 
+    pub fn run_begins(&self, run: &str, who: Option<&Identity>, source: &str, entries: Vec<String>) {
+        self.reader.run_begins(run, who, source, entries);
+    }
+
     pub fn run_over(&self, run: &str) {
+        self.reader.run_over(run);
         self.forget(Some(run));
         self.windows.lock().retain(|_, w| w.0 != run);
         let mut h = self.hands.lock();

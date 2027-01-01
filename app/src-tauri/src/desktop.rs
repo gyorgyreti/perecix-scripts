@@ -83,7 +83,12 @@ pub fn run() {
             let settings = Settings::load(&f.own.join("settings.json"));
             let library = Library::new(&settings.folder(&f.home), &f.own)?;
             let python = Python::new(&f.python, uv(&h), fixed_python())?;
-            let desk = std::sync::Arc::new(Desk::default());
+            // A trial never asks the user's own Safe.
+            #[cfg(feature = "drive")]
+            let safe = Some(std::env::var("PERECIX_SAFE_APPS").unwrap_or_else(|_| "nobody".into()));
+            #[cfg(not(feature = "drive"))]
+            let safe = None;
+            let desk = std::sync::Arc::new(Desk::new(safe));
             let engine = Engine::new(library, python, f.own.clone(), Box::new(App { app: h.clone(), desk }))?;
             engine.ai_patience.store(settings.ai_minutes * 60, std::sync::atomic::Ordering::Relaxed);
             app.manage(AppState { engine, settings: Mutex::new(settings), hotkeys_taken: Mutex::default(), ais: Mutex::default(), python: Mutex::default(), sync: Sync::new(&f.own), home: f.home, own: f.own });

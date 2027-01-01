@@ -113,7 +113,7 @@ class Log:
         *lines, self._rest.text = (getattr(self._rest, "text", "") + text).split("\n")
         for line in lines:
             if line.strip():
-                link.tell("log", level=self.level, text=line[:4000], step=_steps.current_id())
+                link.tell("log", level=self.level, text=line[:200_000], step=_steps.current_id())
         return len(text)
 
     def flush(self) -> None:

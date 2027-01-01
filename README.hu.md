@@ -35,8 +35,13 @@ Ez áll egy script és a baj között:
   állít meg.
 - **AI soha nem hagyhat jóvá semmit.** Javasolhat scriptet, elindíthatja azt, amelyiknél megengedted, és elvégezheti a maga
   lépését. Új AI-program csak akkor kapcsolódhat, ha beengedted.
-- **A jelszavak a Perecix Safe-ben maradnak.** A script a Safe másolás gombját nyomja meg, és beilleszt. A jelszó nem kerül a
-  scriptbe, a naplóba, és az AI-hoz sem, utána pedig törlődik a vágólapról.
+- **A jelszavak a Perecix Safe-ben maradnak.** A script a Safe másolás gombját nyomja meg, és beilleszt, utána a jelszó
+  törlődik a vágólapról. Vagy kiolvassa azt, amit a Safe-ben engedélyeztél neki (a Safe 1.3.0-tól, Beállítások ›
+  Alkalmazások), bejegyzésenként, és csak a jóváhagyott tartalmával. Az app ilyenkor kiveszi a jelszót a naplóból, az
+  eredményből és a hibákból, így AI sem kapja meg. Ha egy script szándékosan átalakítja vagy elküldi, azt ez nem veszi
+  észre, ezért nézd meg, mit csinál vele.
+- Ha a Safe futás közben zárva van, a script megvár. Csak azt használhatja tovább, amit ugyanabban a futásban már kiolvasott,
+  legfeljebb 24 óráig, és csak ha a Safe szerint még szabad.
 - **A Ctrl+Alt+Esc** (Macen **⌃⌥Esc**) **mindent leállít,** azt is, amit a scriptek indítottak.
 - Amit a script bevall (`uses`), azt a `perecix` modul függvényei betartatják. Maga a Python ennél többet is tudna, ezért
   jóváhagyás előtt olvasd el a kódot. Amit nem értesz, azt ne hagyd jóvá.

@@ -17,6 +17,7 @@ mod mac;
 use mac::{clip, input, typing, uia, win};
 
 mod desk;
+mod reader;
 mod safe;
 mod text;
 mod web;

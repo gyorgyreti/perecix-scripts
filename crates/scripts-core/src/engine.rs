@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use crate::inputs::{self, Wrong};
 use crate::library::{Content, Library, Standing};
+use crate::mask::Mask;
 use crate::meta::Meta;
 use crate::programs::{self, Installed, Need};
 use crate::python::Python;
@@ -23,6 +24,8 @@ use crate::stats::{Entry, Stats};
 use crate::{now, now_ms, read_json, write_json};
 
 const KEPT_RUNS: usize = 300;
+/// It is cut only after the secrets have been taken out: half of one would not be found.
+const LONGEST_LINE: usize = 4000;
 /// Scripts in scripts in scripts.
 const DEEPEST: usize = 6;
 
@@ -49,6 +52,8 @@ pub trait Host: Send + Sync + 'static {
     /// The step is over, or somebody else finishes it: it can't keep the mouse. If it has `failed`, nor what it has copied.
     fn step_over(&self, _run: &str, _step: &str, _failed: bool) {}
     fn run_over(&self, _run: &Run) {}
+    /// A run has just been started, of this script, which may ask for these entries of the Safe.
+    fn run_begins(&self, _run: &str, _who: Option<&Identity>, _source: &str, _entries: Vec<String>) {}
     fn changed(&self, _run: &Run) {}
 }
 
@@ -145,8 +150,19 @@ impl Drop for Process {
     }
 }
 
+/// Which script it is, for the Safe: what the user allows there holds for this content.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Identity {
+    pub id: String,
+    pub name: String,
+    pub hash: String,
+}
+
 pub struct Live {
     run: Mutex<Run>,
+    /// None if what runs is not what the user has approved (a trial step by step).
+    identity: Option<Identity>,
+    mask: Mutex<Mask>,
     was: Mutex<(State, bool)>,
     changed: Condvar,
     meta: Meta,
@@ -207,6 +223,13 @@ impl Act<'_> {
     /// An event for the log, as a word of the app.
     pub fn event(&self, what: &str, data: Option<&str>) {
         self.engine.change(self.live, |r| r.say(now(), "event", what, data, self.step.as_deref()));
+    }
+    pub fn identity(&self) -> Option<&Identity> {
+        self.live.identity.as_ref()
+    }
+    /// The script knows it from now on, but nobody can read it from what the script says.
+    pub fn hide(&self, secret: &str) {
+        self.live.mask.lock().add(secret);
     }
     /// From here on an AI can't get this step.
     pub fn secret(&self) {
@@ -290,7 +313,7 @@ impl Engine {
     }
 
     fn finished(r: Run) -> Live {
-        Live { was: Mutex::new((r.state, false)), run: Mutex::new(r), changed: Condvar::new(), meta: Meta::default(), schema: String::new(), input: Mutex::default(), process: Mutex::default(), secret_nodes: vec![], go: AtomicBool::new(false), dirty: AtomicBool::new(false), depth: 0 }
+        Live { was: Mutex::new((r.state, false)), run: Mutex::new(r), identity: None, mask: Mutex::default(), changed: Condvar::new(), meta: Meta::default(), schema: String::new(), input: Mutex::default(), process: Mutex::default(), secret_nodes: vec![], go: AtomicBool::new(false), dirty: AtomicBool::new(false), depth: 0 }
     }
 
     // ---- What the app sees
@@ -415,8 +438,15 @@ impl Engine {
             ai_on_error: prefs.ai_on_error, stepwise, state: State::Running, paused: false, steps: vec![], log: vec![], result: json!({}), error: String::new(), started: at / 1000, ended: 0, work_ms: 0, ai_ms: 0, you_ms: 0, counted: at,
         };
         run.say(at / 1000, "event", "started", Some(by), None);
+        let identity = self.library.runnable(id).filter(|a| a.content == content).map(|_| Identity { id: id.into(), name: meta.name.clone(), hash: content.hash() });
+        let mut entries: Vec<String> = meta.of("safe").filter(|e| *e != "*").map(Into::into).collect();
+        for e in inputs::safe_entries(&content.schema, &inputs) {
+            if !entries.iter().any(|x| x.eq_ignore_ascii_case(&e)) {
+                entries.push(e);
+            }
+        }
         let live = Arc::new(Live {
-            run: Mutex::new(run), was: Mutex::new((State::Running, true)), changed: Condvar::new(), meta, schema: content.schema.clone(), input: Mutex::default(), process: Mutex::default(), secret_nodes,
+            identity, mask: Mutex::default(), run: Mutex::new(run), was: Mutex::new((State::Running, true)), changed: Condvar::new(), meta, schema: content.schema.clone(), input: Mutex::default(), process: Mutex::default(), secret_nodes,
             go: AtomicBool::new(false), dirty: AtomicBool::new(true), depth: inside.map_or(0, |p| p.0.depth + 1),
         });
         {
@@ -427,6 +457,7 @@ impl Engine {
             }
             all.insert(run_id.clone(), live.clone());
         }
+        self.host.run_begins(&run_id, live.identity.as_ref(), &content.source, entries);
         if let Err(e) = self.spawn(&live, &python, &content.source) {
             self.end(&live, State::Failed, e.to_string());
             return Err(StartError::Python { text: e.to_string() });
@@ -464,7 +495,7 @@ impl Engine {
             let (e, l) = (self.clone(), l.clone());
             std::thread::spawn(move || {
                 for line in BufReader::new(err).split(b'\n').map_while(Result::ok) {
-                    let text = String::from_utf8_lossy(&line);
+                    let text = l.mask.lock().text(&String::from_utf8_lossy(&line));
                     if !text.trim().is_empty() && !l.over() {
                         e.change(&l, |r| r.say(now(), "output", text.trim_end(), None, None));
                     }
@@ -490,10 +521,23 @@ impl Engine {
     // ---- What the script says
 
     fn told(self: &Arc<Self>, l: &Arc<Live>, m: Value) {
+        // Only what it asks to be done may have a secret of the Safe in it.
+        let m = match m["t"].as_str() {
+            Some("act") => m,
+            Some("script") if l.mask.lock().value(m["inputs"].clone()) != m["inputs"] => {
+                return l.reply(m["id"].as_u64().unwrap_or_default(), Err(ActError::new("what was read from the Safe can't be given to another script: that one can read it itself")));
+            }
+            _ => {
+                let mask = l.mask.lock();
+                // These are the engine's own.
+                let own = |k: &str| ["t", "id", "step", "node", "parent"].contains(&k);
+                m.as_object().cloned().unwrap_or_default().into_iter().map(|(k, v)| if own(&k) { (k, v) } else { let v = mask.value(v); (k, v) }).collect()
+            }
+        };
         let step = m["step"].as_str().unwrap_or_default().to_string();
         let text = |k: &str| m[k].as_str().unwrap_or_default().to_string();
         match m["t"].as_str().unwrap_or_default() {
-            "log" => self.change(l, |r| r.say(now(), &text("level"), &text("text"), None, m["step"].as_str())),
+            "log" => self.change(l, |r| r.say(now(), &text("level"), &text("text").chars().take(LONGEST_LINE).collect::<String>(), None, m["step"].as_str())),
             "result" => self.change(l, |r| {
                 if let (Some(to), Some(from)) = (r.result.as_object_mut(), m["values"].as_object()) {
                     to.extend(from.clone());

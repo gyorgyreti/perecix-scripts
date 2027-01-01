@@ -20,6 +20,10 @@ impl Host for App {
                 act.hold("safe", || self.0.unlocked.load(Ordering::Acquire))?;
                 Ok(Value::Null)
             }
+            "safe.get" => {
+                act.hide("made-up \"tokén\"");
+                Ok(act.identity().map(|i| format!("made-up \"tokén\"{}", if i.hash.len() == 64 { "" } else { "?" })).into())
+            }
             "clipboard.get" => Err(ActError::not_allowed("clipboard")),
             _ => Ok(json!({ "what": what, "keys": data.as_object().map(serde_json::Map::len) })),
         }
@@ -294,4 +298,39 @@ fn after_a_restart_the_runs_are_still_there() {
     let r = again.run(&id).unwrap();
     assert_eq!((r.state, r.steps[0].state), (State::Interrupted, StepState::Skipped));
     t.e.stop_all();
+}
+
+#[test]
+fn what_comes_from_the_safe_does_not_get_out() {
+    let t = Try::new();
+    t.script("b", "", "result(x=inputs.get('x'))");
+    t.script(
+        "a",
+        "'safe:Sample', 'script:b'",
+        r#"
+import base64, json, sys, urllib.parse
+p = safe.get('Sample')
+assert p == 'made-up "tokén"', 'it got something else'
+with step('Says it'):
+    print('it is', p, [p], json.dumps(p), urllib.parse.quote(p), base64.b64encode(p.encode()).decode())
+    print('x' * 3995 + p)
+    print(p, file=sys.stderr)
+    import os; os.write(2, (p + '\n').encode())
+with step('Gives ' + p, retry=0) as s:
+    s.result.x = {p: [p]}
+try:
+    script.run('b', x=p)
+except ScriptError as e:
+    print('refused:', e)
+result(y=p)
+raise ValueError(p)
+"#,
+    );
+    let r = t.over(&t.start("a"));
+    let all = serde_json::to_string(&r).unwrap();
+    assert!(r.state == State::Failed && r.error.contains("•••") && r.result["y"] == "•••" && r.steps[1].result["x"] == json!({ "•••": ["•••"] }), "{r:#?}");
+    assert!(r.log.iter().any(|l| l.text.starts_with("refused: what was read from the Safe")), "{all}");
+    for bad in ["made-up", "tokén", "u00e9n", "tok%C3", "bWFkZS11c"] {
+        assert!(!all.contains(bad), "{bad}: {all}");
+    }
 }

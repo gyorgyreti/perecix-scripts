@@ -27,8 +27,9 @@
     return () => (end(), off(), o.disconnect());
   });
 
-  const HOLD: Record<string, { icon: Name; text: 'holdSafe' | 'holdMouse' | 'holdLocked' | 'holdTrust'; more: 'holdAfter' | 'holdMouseMore' }> = {
+  const HOLD: Record<string, { icon: Name; text: 'holdSafe' | 'holdSafeAllow' | 'holdMouse' | 'holdLocked' | 'holdTrust'; more: 'holdAfter' | 'holdMouseMore' }> = {
     safe: { icon: 'lock', text: 'holdSafe', more: 'holdAfter' },
+    'safe-allow': { icon: 'lock', text: 'holdSafeAllow', more: 'holdAfter' },
     mouse: { icon: 'pointer', text: 'holdMouse', more: 'holdMouseMore' },
     locked: { icon: 'screen', text: 'holdLocked', more: 'holdAfter' },
     accessibility: { icon: 'shield', text: 'holdTrust', more: 'holdAfter' },
@@ -41,7 +42,7 @@
     <div class="bar" role="alert">
       <span class="sign warn"><Icon name={hold?.icon ?? 'hand'} /></span>
       <span class="what"><b>{t('stYou')}: {hold ? t(hold.text) : x.step.name}</b><small>{x.run.name} · {hold ? t(hold.more) : x.step.turn!.error || x.step.turn!.text}</small></span>
-      {#if x.step.turn!.text === 'safe' && hold}<button class="btn small primary" onclick={() => api.showSafe()}>{t('openSafe')}</button>
+      {#if x.step.turn!.text.startsWith('safe') && hold}<button class="btn small primary" onclick={() => api.showSafe()}>{t('openSafe')}</button>
       {:else if x.step.turn!.text === 'accessibility' && hold}<button class="btn small primary" onclick={() => api.askForTrust()}>{t('allowIt')}</button>
       {:else if x.step.turn!.text === 'mouse' && hold}<button class="btn small primary" onclick={() => api.answer(x.run.id, x.step.id, 'done')}>{t('goOn')}</button>
       {:else if !hold}<button class="btn small primary" onclick={() => ((hidden = [...hidden, x.key]), api.openMain(`run/${x.top.id}`))}>{t('open')}</button>{/if}

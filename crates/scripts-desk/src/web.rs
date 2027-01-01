@@ -42,7 +42,14 @@ pub fn request(act: &Act, m: &Value, secret: impl FnOnce(&str) -> Result<String,
         let p = secret(entry)?;
         r = match m["user"].as_str() {
             Some(u) => r.basic_auth(u, Some(&p)),
-            None => r.bearer_auth(&p),
+            None => {
+                // A line end often gets copied with a token.
+                let t = p.trim();
+                if t.is_empty() || !t.bytes().all(|b| (32..127).contains(&b)) {
+                    return Err(ActError::new(format!("the password of this entry can't be sent as a token, because it is empty or has other than plain characters in it: {entry}")));
+                }
+                r.bearer_auth(t)
+            }
         };
         hidden = Some(p);
     }
@@ -55,6 +62,9 @@ pub fn request(act: &Act, m: &Value, secret: impl FnOnce(&str) -> Result<String,
     let mut text = String::from_utf8_lossy(&bytes).into_owned();
     if let Some(p) = hidden.filter(|p| !p.is_empty()) {
         text = text.replace(&p, "•••");
+        if p.trim().len() > 3 {
+            text = text.replace(p.trim(), "•••");
+        }
     }
     let parsed = serde_json::from_str::<Value>(&text).unwrap_or_default();
     Ok(json!({ "status": status, "text": text, "json": parsed }))

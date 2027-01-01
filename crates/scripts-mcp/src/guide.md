@@ -63,12 +63,17 @@ result(summary=summary.text)
 - `keep("npm run dev", cwd=…)`: a program that goes on until the run is stopped. `launch("server", cwd=…, output="server.log")` starts
   one that goes on after the script too, and gives back its process id. Both need `run:<program>`, by the name of its file.
 - `http("GET", url, json=…, headers=…, auth="<Safe entry>")`: `.status`, `.json`, `.text`. With `auth`, the password goes with the
-  request, and the script never sees it.
+  request, and the script never sees it. This is the best way to use a token.
 - `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()` waits for the one in which Windows asks for a password, also for that of a work or school account (a web page: its field may come later, so `w.password().wait(timeout=30)` first).
   Then `w.button("Save").click()`, `w.field("Name").type("…")`, `.paste()`, `.clear()`, `.wait()`, `.exists()`, `.text`,
   `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")` (on a Mac `"Cmd+S"`), `w.wait_closed()`, `w.wait_connected()` for a remote desktop (Windows only).
 - `.type("…")` and `.paste()` read the field back, and it is an error if the text is not in it. `check=False` is for a field that
   turns it into something else. A password can't be read back: at most it is seen that the field is not empty.
+- `safe.get("<entry>", "password")` (or `"username"`, `"code"`, or the name of the entry's own field) gives the value to the
+  script. It needs Perecix Safe 1.3.0 with Settings › Apps turned on, and the user allows it there for this script and entry; if
+  the script changes, they are asked again. Use it only where `http(auth=…)` and `safe.copy` can't do it, never put the value into a
+  command line, a file or an address, and don't change its form: the app takes it out of the log, the results and the errors only
+  as it is, or in its usual writings (JSON, base64, in a web address).
 - `safe.copy("<entry>", "password")` (or `"username"`, `"code"`) presses the copy button of Perecix Safe; then `.paste()`. A step
   that uses the Safe never goes to an AI.
 - `script.run("<id>", input=…)`, `wait(seconds)`, `wait_file(path)`, `notify(text)`, `clipboard.set/get/clear`, `log(…)`.

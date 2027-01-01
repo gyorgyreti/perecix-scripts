@@ -3,6 +3,7 @@
 pub mod engine;
 pub mod inputs;
 pub mod library;
+pub mod mask;
 pub mod meta;
 pub mod programs;
 pub mod python;
