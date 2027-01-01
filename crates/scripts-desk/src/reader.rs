@@ -65,6 +65,17 @@ fn understood(v: &Value) -> Said {
     }
 }
 
+/// What to do about it, for the user.
+fn empty(entry: &str, field: &str) -> String {
+    let (name, other) = match field {
+        "password" => ("Password", " A token goes there too, or into an entry of the type Keys (from Safe 1.4.1)."),
+        "username" => ("Username", ""),
+        "code" => ("2FA code", ""),
+        own => return format!("the entry \"{entry}\" in Perecix Safe has no field \"{own}\", or it is empty: open the entry and fill it in, then try again"),
+    };
+    format!("the {name} field of the entry \"{entry}\" is empty in Perecix Safe: open the entry and fill it in, then try again.{other}")
+}
+
 #[cfg(windows)]
 fn channel() -> String {
     let user: String = std::env::var("USERNAME").unwrap_or_default().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
@@ -219,6 +230,7 @@ impl Reader {
                 Some(Said::Asked) => "safe-allow",
                 Some(Said::Declined) => return Err(ActError::new(format!("it was declined in Perecix Safe: {entry}"))),
                 Some(Said::Error { code, .. }) if code == "off" => return Ok(None),
+                Some(Said::Error { code, .. }) if code == "no-field" => return Err(ActError::new(empty(entry, field))),
                 Some(Said::Error { text, .. }) => return Err(ActError::new(text)),
             };
             let (mut next, mut silent) = (None, None);

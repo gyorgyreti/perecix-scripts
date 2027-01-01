@@ -10,9 +10,15 @@ const DOTS: &str = "•••";
 const SHORTEST: usize = 4;
 
 #[derive(Default)]
-pub struct Mask(Vec<String>);
+pub struct Mask(Vec<String>, Vec<String>);
 
 impl Mask {
+    /// The names of the entries the script has in its `uses`. They are no secret, so a short value (a user name) that is also a
+    /// part of such a name does not hide which entry is meant.
+    pub fn naming(entries: impl IntoIterator<Item = String>) -> Self {
+        Self(Vec::new(), entries.into_iter().filter(|e| !e.is_empty()).collect())
+    }
+
     pub fn add(&mut self, secret: &str) {
         let whole = secret.trim();
         let mut all = vec![secret.to_string(), whole.to_string()];
@@ -33,9 +39,21 @@ impl Mask {
     pub fn text(&self, t: &str) -> String {
         let mut out = t.to_string();
         for s in &self.0 {
-            if out.contains(s.as_str()) {
-                out = out.replace(s.as_str(), DOTS);
+            if !out.contains(s.as_str()) {
+                continue;
             }
+            // Only what is longer than the secret: a name that is the secret itself is taken out.
+            let names: Vec<_> = self.1.iter().filter(|n| n.len() > s.len()).flat_map(|n| out.match_indices(n.as_str()).map(|(i, n)| i..i + n.len())).collect();
+            let (mut new, mut from) = (String::new(), 0);
+            for (i, _) in out.match_indices(s.as_str()) {
+                if !names.iter().any(|n| n.start <= i && i + s.len() <= n.end) {
+                    new.push_str(&out[from..i]);
+                    new.push_str(DOTS);
+                    from = i + s.len();
+                }
+            }
+            new.push_str(&out[from..]);
+            out = new;
         }
         out
     }
@@ -130,6 +148,16 @@ mod tests {
             assert!(t.starts_with("before ") && t.contains(DOTS) && !t.contains("ss"), "{s}: {t}");
         }
         assert_eq!(m.text("nothing here"), "nothing here");
+    }
+
+    #[test]
+    fn the_name_of_an_entry_stays() {
+        let mut m = Mask::naming(["Sample token".to_string(), "Whole".into()]);
+        m.add("Sample");
+        m.add("Whole");
+        m.add("Sample token 123");
+        assert_eq!(m.text("nothing in Sample token, Sample"), "nothing in Sample token, •••");
+        assert_eq!(m.text("Sample token 123, Whole"), "•••, •••");
     }
 
     #[test]

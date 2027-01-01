@@ -446,7 +446,7 @@ impl Engine {
             }
         }
         let live = Arc::new(Live {
-            identity, mask: Mutex::default(), run: Mutex::new(run), was: Mutex::new((State::Running, true)), changed: Condvar::new(), meta, schema: content.schema.clone(), input: Mutex::default(), process: Mutex::default(), secret_nodes,
+            identity, mask: Mutex::new(Mask::naming(meta.uses.iter().filter_map(|u| u.strip_prefix("safe:")).map(|e| e.trim().to_string()))), run: Mutex::new(run), was: Mutex::new((State::Running, true)), changed: Condvar::new(), meta, schema: content.schema.clone(), input: Mutex::default(), process: Mutex::default(), secret_nodes,
             go: AtomicBool::new(false), dirty: AtomicBool::new(true), depth: inside.map_or(0, |p| p.0.depth + 1),
         });
         {

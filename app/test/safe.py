@@ -184,6 +184,24 @@ def main():
             app.call("stop_run", id=four)
             check("another script is asked about apart")
 
+            # Nothing is in the password field.
+            whole = safe.call("get_entry_for_edit", id=entry)
+            safe.call("save_entry", input={"entry": {**whole, "password": ""}})
+            none = start("other")
+            app.until("it has failed", lambda: 'the Password field of the entry \\"Sample token\\" is empty' in json.dumps(run(none)["steps"]))
+            app.call("stop_run", id=none)
+            safe.call("save_entry", input={"entry": whole})
+            check("it says which field of which entry is empty")
+
+            # The same script, with a key under the same name.
+            safe.call("entry_action", id=entry, action="trash")
+            safe.call("save_entry", input={"entry": {**vault.ENTRY, "title": "Sample token", "username": "", "password": "", "kind": "keys", "custom_fields": [{"name": "API", "value": SECRET, "hidden": True}]}})
+            key = start("other")
+            shown("API (key)"), press("Allow")
+            r = over(key)
+            assert r["state"] == "done" and r["result"] == {"x": "•••"}, r
+            check("a token kept as a key is read by the same script")
+
 
             safe.call("set_settings", settings={**safe.call("get_settings"), "apps_enabled": False})
             time.sleep(1)

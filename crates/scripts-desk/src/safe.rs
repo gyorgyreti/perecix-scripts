@@ -140,7 +140,7 @@ pub fn press(uia: &Uia, entry: &str, field: &str, wait: impl FnOnce(&mut dyn FnM
         _ => return Err(ActError::new(format!("the Safe has more than one entry with this name: {entry}"))),
     }
     if !until(stopped, 3, &mut || button(&read(), field).is_some())? {
-        return Err(ActError::new(format!("this entry has no {field}: {entry}")));
+        return Err(ActError::new(format!("the copy button found no {field} in the entry \"{entry}\" of Perecix Safe. If it is a key, connect the Safe in Perecix Scripts under Settings › Safe, then the script can read it")));
     }
     let t = read();
     before();

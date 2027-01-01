@@ -63,7 +63,7 @@ result(summary=summary.text)
 - `keep("npm run dev", cwd=…)`: a program that goes on until the run is stopped. `launch("server", cwd=…, output="server.log")` starts
   one that goes on after the script too, and gives back its process id. Both need `run:<program>`, by the name of its file.
 - `http("GET", url, json=…, headers=…, auth="<Safe entry>")`: `.status`, `.json`, `.text`. With `auth`, the password goes with the
-  request, and the script never sees it. This is the best way to use a token.
+  request, and the script never sees it. This is the best way to use a token. The entry can be a password, or one of the type Keys with a single key in it (from Safe 1.4.1).
 - `w = ui.open("Title")` starts the program if needed; `ui.window("Title")` waits for a window; `ui.password_window()` waits for the one in which Windows asks for a password, also for that of a work or school account (a web page: its field may come later, so `w.password().wait(timeout=30)` first).
   Then `w.button("Save").click()`, `w.field("Name").type("…")`, `.paste()`, `.clear()`, `.wait()`, `.exists()`, `.text`,
   `w.password()`, `w.item("…").double_click()`, `w.press("Ctrl+S")` (on a Mac `"Cmd+S"`), `w.wait_closed()`, `w.wait_connected()` for a remote desktop (Windows only).
