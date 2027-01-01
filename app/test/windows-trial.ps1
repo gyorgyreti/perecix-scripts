@@ -107,16 +107,17 @@ with step("Signing in"):
     w.press("Enter")
     w.wait_closed()
 '@
+# The app has a folder of its own for what is temporary, so the script is told where to write.
 $own = ($head -f "Own page", '') + @'
-import pathlib, tempfile
+import pathlib
 from perecix import page, step
 
 HTML = "<h1>Trial</h1><button class='btn'></button><script>const b = document.querySelector('button'); b.textContent = perecix.data; b.onclick = () => perecix.done(perecix.data + ' pressed')</script>"
 with step("Asking"):
     got = [page.show(HTML, name, width=640, height=420) for name in ("First", "Second")]
-pathlib.Path(tempfile.gettempdir(), "perecix-trial-page.txt").write_text("|".join(map(str, got)))
+pathlib.Path(r"OUT").write_text("|".join(map(str, got)))
 '@
-[IO.File]::WriteAllText("$files\own.py", ($own -replace "`r", ""))
+[IO.File]::WriteAllText("$files\own.py", ($own -replace "`r", "").Replace("OUT", (Join-Path $env:TEMP "perecix-trial-page.txt")))
 [IO.File]::WriteAllText("$files\fill.py", ($fill -replace "`r", ""))
 [IO.File]::WriteAllText("$files\sign.py", ($sign -replace "`r", ""))
 
