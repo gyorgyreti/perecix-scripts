@@ -74,6 +74,9 @@ On a Mac (macOS 14 or newer, Apple chip or Intel):
 - **A new script:** the + button, or put a `.py` file into `Perecix Scripts` in your user folder. The file next to it named
   `<name>.schema.json` describes its inputs, and the app makes a form from it.
 - **Trying it:** *Try step by step* stops before each step.
+- **Its own window:** a script can show a table or a form of its own, and goes on with what you have made of it. If you close the
+  window, it gets nothing. The page in it reaches neither the internet, nor your files, nor the Safe. How to write one is in the
+  [guide](crates/scripts-mcp/src/guide.md#a-window-of-the-scripts-own).
 - **An AI:** Settings → AIs (MCP) copies a message: paste it to the AI, which then sets up the connection for itself. Where
   the `claude` or `codex` command is available in the terminal, a command to copy does it too. Other programs that know MCP work
   too: the command is `perecix-scripts-mcp.exe` in the app's folder, on a Mac

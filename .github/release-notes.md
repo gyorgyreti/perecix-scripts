@@ -1,6 +1,6 @@
-**0.5.0** — Connect Perecix Safe right here: Settings → Safe. You see whether it is connected, what to do if it isn't, and which script may read what. You approve the connection in the Safe. It needs Perecix Safe 1.4.0.
+**0.6.0** — A script can open its own window, with a table or a form in it, and go on with what you have changed there. If you close the window, nothing is done. The page in it reaches neither the internet, nor your files, nor the Safe.
 
-**0.5.0** – A Perecix Safe-et itt, a Scriptsben kötheted össze: Beállítások → Safe. Látod, hogy össze van-e kötve, mi a teendő, ha nincs, és melyik script mit olvashat. Az összekötést a Safe-ben hagyod jóvá. Perecix Safe 1.4.0 kell hozzá.
+**0.6.0** – Egy script saját ablakot nyithat, benne táblázattal vagy űrlappal, és azzal dolgozik tovább, amit ott átírtál. Ha bezárod az ablakot, nem történik semmi. Az ablakban lévő oldal nem éri el az internetet, a fájljaidat és a Safe-et sem.
 
 Install: on Windows *_x64-setup.exe, on a Mac *_universal.dmg, or from the Perecix app. An installed copy offers the update by itself.
 

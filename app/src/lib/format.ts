@@ -41,9 +41,9 @@ export const keys = (combo: string) => combo.split('+').map((p) => (mac() && SIG
 
 const EVENTS: Record<string, Key> = {
   started: 'evStarted', next: 'evNext', retry: 'evRetry', 'turn-ai': 'evTurnAi', 'turn-you': 'evTurnYou', 'to-ai': 'evToAi', 'to-you': 'evToYou', 'ai-late': 'evAiLate', taken: 'evTaken', answered: 'evAnswered',
-  again: 'evAgain', 'given-up': 'evGivenUp', 'step-done': 'evStepDone', 'step-failed': 'evStepFailed', 'step-skipped': 'evStepSkipped', done: 'evDone', failed: 'evFailed', stopped: 'evStopped', 'mouse-taken': 'evMouseTaken', 'paste-unknown': 'evPasteUnknown', 'safe-kept': 'evSafeKept', 'safe-ends': 'evSafeEnds',
+  again: 'evAgain', 'given-up': 'evGivenUp', 'step-done': 'evStepDone', 'step-failed': 'evStepFailed', 'step-skipped': 'evStepSkipped', done: 'evDone', failed: 'evFailed', stopped: 'evStopped', 'mouse-taken': 'evMouseTaken', 'paste-unknown': 'evPasteUnknown', 'safe-kept': 'evSafeKept', 'safe-ends': 'evSafeEnds', 'page-closed': 'evPageClosed',
 };
-const HOLDS: Record<string, Key> = { safe: 'evHoldSafe', 'safe-allow': 'evHoldSafeAllow', mouse: 'evHoldMouse', locked: 'evHoldLocked', accessibility: 'evHoldTrust' };
+const HOLDS: Record<string, Key> = { safe: 'evHoldSafe', 'safe-allow': 'evHoldSafeAllow', mouse: 'evHoldMouse', locked: 'evHoldLocked', accessibility: 'evHoldTrust', page: 'evHoldPage' };
 const PEOPLE = ['started', 'answered', 'again', 'given-up'];
 
 export function line(l: Line): string {

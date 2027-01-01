@@ -2,13 +2,14 @@
 
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use crate::page;
 use crate::state::AppState;
 
 pub const MAIN: &str = "main";
 pub const BAR: &str = "bar";
 const BAR_WIDTH: f64 = 620.0;
 /// A trial on somebody's Mac does not take the keyboard at every page it opens.
-const QUIET: bool = cfg!(all(target_os = "macos", feature = "drive"));
+pub const QUIET: bool = cfg!(all(target_os = "macos", feature = "drive"));
 
 pub fn open_main(app: &AppHandle, route: &str) {
     in_dock(app, !QUIET);
@@ -33,17 +34,24 @@ pub fn open_main(app: &AppHandle, route: &str) {
             #[cfg(target_os = "macos")]
             w.on_window_event(move |ev| {
                 if let tauri::WindowEvent::Destroyed = ev {
-                    in_dock(&app, false);
+                    closed(&app, MAIN);
                 }
             });
         }
     });
 }
 
-/// On a Mac the app is in the Dock and among the programs to switch to only while its main window is open.
-fn in_dock(_app: &AppHandle, _yes: bool) {
+/// On a Mac the app is in the Dock and among the programs to switch to only while its main window, or one of a script, is open.
+pub fn in_dock(_app: &AppHandle, _yes: bool) {
     #[cfg(target_os = "macos")]
     let _ = _app.set_activation_policy(if _yes { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });
+}
+
+/// This window is not there any more.
+pub fn closed(app: &AppHandle, label: &str) {
+    if !app.webview_windows().keys().any(|l| l != label && (l == MAIN || page::is_page(l))) {
+        in_dock(app, false);
+    }
 }
 
 static ONE: parking_lot::Mutex<()> = parking_lot::Mutex::new(());

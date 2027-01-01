@@ -74,6 +74,9 @@ Macen (macOS 14 vagy újabb, Apple chip vagy Intel):
 - **Új script:** a + gomb, vagy tegyél egy `.py` fájlt a felhasználói mappád `Perecix Scripts` mappájába. A mellette lévő
   `<név>.schema.json` írja le a bemeneteit, ebből készít az app űrlapot.
 - **Kipróbálás:** a *Próba lépésenként* minden lépés előtt megáll.
+- **Saját ablak:** egy script megnyithat egy saját táblázatot vagy űrlapot, és azzal dolgozik tovább, amit ott beállítasz. Ha bezárod az
+  ablakot, a script semmit nem kap vissza. Az ablakban lévő oldal nem éri el az internetet, a fájljaidat és a Safe-et sem. A megírása az (angol)
+  [útmutatóban](crates/scripts-mcp/src/guide.md#a-window-of-the-scripts-own) van.
 - **AI:** a Beállítások → AI-k (MCP) oldal kimásol egy üzenetet: illeszd be az AI-nak, és az beállítja magának a kapcsolatot.
   Ha a `claude` vagy a `codex` parancs elérhető a terminálban, egy kimásolható parancs is megteszi. Más, MCP-t ismerő program is jó: a parancs az app mappájában lévő `perecix-scripts-mcp.exe`,
   Macen a `/Applications/Perecix Scripts.app/Contents/MacOS/perecix-scripts-mcp`.

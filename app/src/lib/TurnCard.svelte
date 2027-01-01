@@ -29,7 +29,7 @@
     copied = true;
     setTimeout(() => (copied = false), 2500);
   }
-  const HOLD = { safe: 'holdSafe', 'safe-allow': 'holdSafeAllow', mouse: 'holdMouse', locked: 'holdLocked', accessibility: 'holdTrust' } as const;
+  const HOLD = { safe: 'holdSafe', 'safe-allow': 'holdSafeAllow', mouse: 'holdMouse', locked: 'holdLocked', accessibility: 'holdTrust', page: 'holdPage' } as const;
 </script>
 
 <div class="box card" class:mine>
@@ -54,6 +54,7 @@
   <div class="btns">
     {#if turn.why === 'hold'}
       {#if turn.text === 'safe' || turn.text === 'safe-allow'}<button class="btn small primary" onclick={() => api.showSafe()}>{t('openSafe')}</button>{/if}
+      {#if turn.text === 'page'}<button class="btn small primary" onclick={() => api.showPage(run.id)}><Icon name="screen" size={14} />{t('showPage')}</button>{/if}
       {#if turn.text === 'accessibility'}<button class="btn small primary" onclick={() => api.askForTrust()}>{t('allowIt')}</button>{/if}
       {#if turn.text === 'mouse'}<button class="btn small primary" disabled={busy} onclick={() => go(() => api.answer(run.id, step.id, 'done'))}><Icon name="play" size={14} />{t('goOn')}</button>{/if}
     {:else}

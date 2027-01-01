@@ -282,6 +282,7 @@ export const api = {
   openEditor: (id: string) => invoke<void>('open_editor', { id }),
   openLink: (url: string) => invoke<void>('open_link', { url }),
   showSafe: () => invoke<void>('show_safe'),
+  showPage: (run: string) => invoke<void>('show_page', { run }),
   safeState: () => invoke<SafeState>('get_safe'),
   /** Until the user has answered in the Safe, or `safeCancel`. */
   safeConnect: () => invoke<SafeState>('connect_safe'),

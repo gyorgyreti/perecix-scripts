@@ -78,6 +78,42 @@ result(summary=summary.text)
   that uses the Safe never goes to an AI.
 - `script.run("<id>", input=…)`, `wait(seconds)`, `wait_file(path)`, `notify(text)`, `clipboard.set/get/clear`, `log(…)`.
 
+## A window of the script's own
+
+Where a form or a table says more than a text, the script can show a page of its own (from Perecix Scripts 0.6.0):
+
+```python
+from perecix import page, step
+
+HTML = """
+<h1>Shopping</h1>
+<table><tbody></tbody></table>
+<button class="btn primary">Done</button>
+<script>
+  for (const r of perecix.data.rows) {
+    const input = Object.assign(document.createElement('input'), { className: 'input', value: r });
+    document.querySelector('tbody').insertRow().insertCell().append(input);
+  }
+  document.querySelector('.btn').addEventListener('click', () => perecix.done([...document.querySelectorAll('input')].map((i) => i.value)));
+</script>"""
+
+with step("Looking it through"):
+    rows = page.show(HTML, {"rows": ["Apple", "Pear"]}, width=640, height=420)   # None: the user has closed the window
+```
+
+- `page.show(html, data)` works inside a step, and waits for the user. `html` is what stands in the body: plain HTML, CSS and
+  JavaScript, nothing that has to be built first. The page finds the data as `perecix.data`; `perecix.done(value)` gives the value back to the
+  script, `perecix.close()` is the same as closing the window. None means that the user wants nothing to be done: respect it.
+- After `done` the window stays there, covered, until the next `page.show` of the script changes what is in it, or the script is
+  over. So check what has come back, show it again with what is wrong, and show what has been done at the end.
+- The page has the colours and the light or dark look of the app. Use `btn`, `btn primary`, `btn small`, `btn danger`, `icon-btn`, `input` (also on a
+  `select`), `box`, `pill`, `pill ok`, `pill warn`, `error`, `muted`, and the colours `var(--surface)`, `--surface-2`, `--border`, `--text`, `--muted`, `--accent`,
+  `--accent-soft`, `--ok-bg`, `--ok-ink`, `--warn-bg`, `--warn-ink`, `--danger`.
+- It is shut in: it can load nothing from the net, pictures only as `data:` addresses, and it reaches neither files nor the Safe.
+  Only the `<script>`s of `html` run, so `onclick="…"` does not: use `addEventListener`. Never put data into `html`, give it in
+  `data`, and write it into the page with `textContent` or `value`.
+- Put `Perecix Scripts`, `>=0.6`, `https://perecix.hu/scripts/` among the `programs`: an older one then tells what is missing.
+
 ## Inputs
 
 The schema is JSON Schema 2020-12, with `"type": "object"` at its top. The app draws a form from it, checks the inputs with it,

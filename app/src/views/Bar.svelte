@@ -10,7 +10,7 @@
 
   const keyOf = (r: Run, s: Step) => `${r.id}/${s.id}/${s.turn!.since}`;
   const turns = $derived(
-    data.going.flatMap((top) => [top, ...inside(top)].flatMap((run) => run.steps.filter((s) => s.turn?.who === 'you').map((step) => ({ top, run, step, key: keyOf(run, step) })))).filter((x) => !hidden.includes(x.key)),
+    data.going.flatMap((top) => [top, ...inside(top)].flatMap((run) => run.steps.filter((s) => s.turn?.who === 'you' && !(s.turn.why === 'hold' && s.turn.text === 'page')).map((step) => ({ top, run, step, key: keyOf(run, step) })))).filter((x) => !hidden.includes(x.key)),
   );
 
   onMount(() => {

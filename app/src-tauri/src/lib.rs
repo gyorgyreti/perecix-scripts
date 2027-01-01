@@ -11,6 +11,7 @@ mod host;
 mod hotkeys;
 mod i18n;
 mod menus;
+mod page;
 mod settings;
 mod state;
 mod tab;

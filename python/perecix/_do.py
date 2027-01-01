@@ -288,7 +288,16 @@ class _Clipboard:
         return _act("clipboard.get")
 
 
-ui, safe, clipboard = _Ui(), _Safe(), _Clipboard()
+class _Page:
+    def show(self, html: str, data: Any = None, *, width: float = 1000, height: float = 740) -> Any:
+        """A window of the script's own, inside a step. `html` is what stands in its body, with its own `<style>` and `<script>`; the
+        page finds `data` as `perecix.data`. Waits until the page calls `perecix.done(value)`, and gives that value back, or None if
+        the user has closed the window. The window stays there, and the next `show` goes into it, until the script is over."""
+        got = _act("page.show", html=str(html), data=data, width=width, height=height)
+        return None if got is None else Data.of(got["data"])
+
+
+ui, safe, clipboard, page = _Ui(), _Safe(), _Clipboard(), _Page()
 
 
 def wait(seconds: float) -> None:

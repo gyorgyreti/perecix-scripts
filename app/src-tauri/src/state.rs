@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::google::Sync;
 use crate::i18n::{t, Lang};
+use crate::page::Pages;
 use crate::settings::Settings;
 
 #[derive(Clone, Default, Serialize)]
@@ -33,6 +34,8 @@ pub struct AppState {
     pub sync: Sync,
     /// What reads from Perecix Safe.
     pub safe: scripts_desk::Reader,
+    /// The windows of the scripts' own.
+    pub pages: Pages,
     pub home: PathBuf,
     /// On Windows only administrators can write it, on a Mac only the user can open it.
     pub own: PathBuf,

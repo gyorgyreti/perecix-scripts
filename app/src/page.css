@@ -1,0 +1,49 @@
+/* The look of a script's own window (src-tauri/src/page.rs): that of the app, and plain HTML looks right in it too. */
+@import 'perecix-common/base.css';
+@import './app.css';
+
+body {
+  padding: 20px 24px;
+  line-height: 20px;
+}
+:where(p) {
+  margin: 0 0 12px;
+}
+:where(a) {
+  color: var(--accent-ink);
+}
+:where(table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+:where(th, td) {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+:where(th) {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.perecix-busy {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+}
+.perecix-busy span {
+  padding: 12px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+}
+:root[data-waits] .perecix-busy .works,
+:root:not([data-waits]) .perecix-busy .waits {
+  display: none;
+}

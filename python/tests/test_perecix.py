@@ -144,6 +144,17 @@ result(n=s.result["n"], first=inputs["list"][0].a)
         self.assertIsNone(app.error)
         self.assertEqual({m["name"]: m["node"] for m in app.seen if "node" in m}, {"A": drawn[0]["children"][0]["id"], "B": drawn[0]["children"][1]["id"], "C": drawn[1]["id"]})
 
+    def test_a_window_of_its_own(self):
+        answers = [{"data": [{"n": 2}]}, {"data": None}, None]
+        app = App(lambda m: answers.pop(0) if m["t"] == "act" else None).run(HEAD + """
+with step("Look"):
+    a = page.show("<p>", {"rows": [1]}, width=500)
+    b, c = page.show("<b>"), page.show("<i>")
+result(a=a[0].n, b=b, c=c)
+""")
+        self.assertEqual((app.error, app.result), (None, {"a": 2, "b": None, "c": None}), app.stderr)
+        self.assertEqual({k: v for k, v in app.of("act")[0].items() if k not in ("id", "step")}, {"t": "act", "what": "page.show", "html": "<p>", "data": {"rows": [1]}, "width": 500, "height": 740})
+
     def test_it_tries_again_by_itself(self):
         app = App().run(HEAD + "n = 0\nwith step('Shaky', retry=1):\n    n += 1\n    if n < 2: raise ValueError('not yet')\nresult(n=n)\n")
         self.assertEqual((app.error, app.result), (None, {"n": 2}))

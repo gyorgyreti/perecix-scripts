@@ -30,6 +30,8 @@ const TEXTS: &[(&str, &str, &str)] = &[
     ("tab", "Fül a képernyő szélén", "Tab at the edge of the screen"),
     ("tab_name", "Perecix Scripts fül", "Perecix Scripts tab"),
     ("bar_name", "Perecix Scripts: rád vár", "Perecix Scripts: waiting for you"),
+    ("page_works", "A script dolgozik…", "The script is working…"),
+    ("page_waits", "Megállt, a Perecix Scripts ablakában vár rád.", "It has stopped, and waits for you in the window of Perecix Scripts."),
     ("quit", "Kilépés", "Quit"),
     ("running", "fut", "running"),
     ("waiting", "rád vár", "waiting for you"),

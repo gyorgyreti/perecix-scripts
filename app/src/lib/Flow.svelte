@@ -32,7 +32,7 @@
     if (s.state === 'skipped') return { cls: 'ahead', icon, lines: [t('stSkipped')] };
     const w = s.turn;
     if (w?.why === 'failed') return { cls: 'failed now', icon: w.who === 'ai' ? 'ai' : 'person', bad: t('stFailed'), lines: [w.who === 'ai' ? t('stAiTook') : t('stYou'), span(data.now - w.since)] };
-    if (w) return { cls: `now ${w.who}`, icon: w.who === 'ai' ? 'ai' : w.why === 'hold' ? 'lock' : 'person', lines: [w.who === 'you' ? t('stYou') : w.by ? t('stAiWorks') : t('stAi'), span(data.now - w.since)] };
+    if (w) return { cls: `now ${w.who}`, icon: w.who === 'ai' ? 'ai' : w.why === 'hold' ? (w.text === 'page' ? 'screen' : 'lock') : 'person', lines: [w.who === 'you' ? t('stYou') : w.by ? t('stAiWorks') : t('stAi'), span(data.now - w.since)] };
     if (s.keeps) return { cls: 'now', icon, lines: [t('stOpen')] };
     return { cls: 'now', icon, lines: [t('stRunning'), time, ...more] };
   }
