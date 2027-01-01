@@ -53,7 +53,8 @@ impl Installed {
         Self::default()
     }
 
-    fn version(&self, name: &str) -> Option<&str> {
+    /// The newest one of this name.
+    pub fn version(&self, name: &str) -> Option<&str> {
         let name = name.to_lowercase();
         // "7-Zip" is also "7-Zip 24.08 (x64)", but "Git" is not "GitHub Desktop".
         let is = |n: &str| n.to_lowercase().strip_prefix(&name).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric()));

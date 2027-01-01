@@ -37,7 +37,7 @@ This is what stands between a script and trouble:
 - **An AI can never approve.** It can suggest a script, start one if you have allowed that for that script, and take its
   own turn in it. A new AI program gets in only after you have let it.
 - **Passwords stay in Perecix Safe.** The script presses the copy button of the Safe, and pastes; the password is cleared from
-  the clipboard after it. Or the script reads what you have allowed it in the Safe (from Safe 1.3.0, Settings › Apps), entry by
+  the clipboard after it. Or the script reads what you have allowed it in the Safe (from Safe 1.3.0, connected under Settings › Safe), entry by
   entry, for its exact content. The app then takes the password out of the log, the results and the errors, so an AI does not get
   it either. A script that rewrites or sends it on purpose is not caught by this, so look at what it does with it.
 - If the Safe is locked while a script runs, the script waits for you. Only what it has already read in the same run may it go

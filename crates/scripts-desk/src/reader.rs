@@ -5,17 +5,22 @@
 //! the Safe that says whether it may still be used.
 
 use std::io::{BufRead, BufReader, Write};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
 use scripts_core::engine::{Act, ActError, Identity};
+use scripts_core::meta;
+use scripts_core::programs::Installed;
 use serde_json::{json, Value};
 
 use crate::{safe, win};
 
 const LONGEST: Duration = Duration::from_secs(24 * 60 * 60);
 const TITLE: &str = "Perecix Safe";
+/// The first one that can be asked about the connection itself.
+const KNOWS_STATE: &str = ">=1.4.0";
 
 struct Kept {
     run: String,
@@ -31,6 +36,8 @@ struct Inner {
     kept: Mutex<Vec<Kept>>,
     runs: Mutex<Vec<String>>,
     channel: Option<String>,
+    /// Which pressing of the connect button still counts.
+    connecting: AtomicU64,
 }
 
 #[derive(Clone, Default)]
@@ -97,13 +104,67 @@ impl Reader {
 
     /// None if there is nobody there: the Safe does not run, is an older one, or this is turned off in it.
     fn call(&self, who: &Identity, mut m: Value) -> Option<Value> {
+        m["script"] = json!(who);
+        self.send(m)
+    }
+
+    fn send(&self, mut m: Value) -> Option<Value> {
         let mut f = open(self.0.channel.clone().unwrap_or_else(channel).as_str()).ok()?;
         m["v"] = 1.into();
-        m["script"] = json!(who);
         writeln!(f, "{m}").ok()?;
         let mut line = String::new();
         BufReader::new(f).read_line(&mut line).ok()?;
         serde_json::from_str(&line).ok()
+    }
+
+    /// How this app stands with the Safe, for the settings page. Nothing is asked from the user.
+    pub fn state(&self) -> Value {
+        let Some(v) = self.send(json!({ "want": "status" })) else {
+            if self.0.channel.is_some() {
+                return json!({ "state": "stopped" });
+            }
+            let all = Installed::read();
+            return json!({ "state": match all.version(TITLE) {
+                None => "missing",
+                Some(v) if !v.is_empty() && !meta::new_enough(v, KNOWS_STATE) => "old",
+                Some(_) => "stopped",
+            } });
+        };
+        match (v["state"].as_str().unwrap_or_default(), v["code"].as_str().unwrap_or_default()) {
+            ("status", _) => {
+                let state = if v["connected"] == true { "connected" } else if v["expired"] == true { "expired" } else { "free" };
+                json!({ "state": state, "expires": v["expires"], "reads": v["reads"] })
+            }
+            ("waiting", _) | ("error", "locked") => json!({ "state": "locked" }),
+            ("error", code @ ("off" | "no-vault")) => json!({ "state": code }),
+            // 1.3.0 does not know this question.
+            ("error", "bad-question") => json!({ "state": "old" }),
+            _ => json!({ "state": "error", "text": v["text"] }),
+        }
+    }
+
+    /// Has the Safe ask the user to connect this app, and waits for the answer. It ends also when `cancel` is called, or the
+    /// button is pressed again.
+    pub fn connect(&self) -> Value {
+        let me = self.0.connecting.fetch_add(1, Relaxed) + 1;
+        let (mut show, mut silent) = (true, None::<Instant>);
+        while self.0.connecting.load(Relaxed) == me {
+            match self.send(json!({ "want": "connect", "show": show })) {
+                Some(v) if v["state"] == "waiting" => (show, silent) = (false, None),
+                Some(v) if v["state"] == "declined" => return v,
+                Some(_) => return self.state(),
+                // For a moment nobody may be there, when the Safe is restarted.
+                None if silent.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(5) => return self.state(),
+                None => {}
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        json!({ "state": "cancelled" })
+    }
+
+    /// Nobody waits for the connection any more: the question goes away in the Safe too.
+    pub fn cancel(&self) {
+        self.0.connecting.fetch_add(1, Relaxed);
     }
 
     fn ask(&self, who: &Identity, run: &str, entry: &str, field: &str, show: bool) -> Option<Said> {
@@ -258,5 +319,6 @@ mod tests {
         let r = Reader::new(Some(if cfg!(windows) { r"\\.\pipe\perecix-nobody-is-there".into() } else { "/nobody/is/there".into() }));
         let who = Identity { id: "a".into(), name: "A".into(), hash: String::new() };
         assert!(r.ask(&who, "run", "Sample", "password", true).is_none());
+        assert_eq!(r.state(), json!({ "state": "stopped" }));
     }
 }

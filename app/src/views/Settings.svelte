@@ -9,11 +9,12 @@
   import { keys, openKeys, stopKeys, when } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { app, t } from '../lib/info.svelte';
+  import SafePage from '../lib/SafePage.svelte';
   import SyncPage from '../lib/SyncPage.svelte';
 
   let { page, go }: { page: string; go: (route: string) => void } = $props();
 
-  const PAGES = ['general', 'ai', 'security', 'keys', 'sync', 'python', 'about'] as const;
+  const PAGES = ['general', 'ai', 'security', 'safe', 'keys', 'sync', 'python', 'about'] as const;
   const STOP = stopKeys(), OPEN = openKeys(), mac = app.info.platform === 'macos';
   const s = $derived(app.info.settings);
 
@@ -142,6 +143,8 @@
         <SettingsRow text={x.meta.name} hint={keys(x.prefs.hotkey)} error={app.info.hotkeys_taken.includes(x.id) ? t('taken') : ''} buttons><button class="btn small" onclick={() => go(`edit/${x.id}`)}>{t('edit')}</button></SettingsRow>
       {/each}
     </SettingsCard>
+  {:else if page === 'safe'}
+    <SafePage {run} />
   {:else if page === 'sync'}
     <SyncPage {run} {busy} />
   {:else if page === 'python'}

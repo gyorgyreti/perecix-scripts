@@ -89,9 +89,10 @@ pub fn run() {
             #[cfg(not(feature = "drive"))]
             let safe = None;
             let desk = std::sync::Arc::new(Desk::new(safe));
+            let safe = desk.safe();
             let engine = Engine::new(library, python, f.own.clone(), Box::new(App { app: h.clone(), desk }))?;
             engine.ai_patience.store(settings.ai_minutes * 60, std::sync::atomic::Ordering::Relaxed);
-            app.manage(AppState { engine, settings: Mutex::new(settings), hotkeys_taken: Mutex::default(), ais: Mutex::default(), python: Mutex::default(), sync: Sync::new(&f.own), home: f.home, own: f.own });
+            app.manage(AppState { engine, settings: Mutex::new(settings), hotkeys_taken: Mutex::default(), ais: Mutex::default(), python: Mutex::default(), sync: Sync::new(&f.own), safe, home: f.home, own: f.own });
             app.manage(updater::Pending::default());
             hotkeys::register(&h);
             menus::build_tray(&h)?;
@@ -152,6 +153,9 @@ pub fn run() {
             commands::open_folder,
             commands::open_editor,
             commands::show_safe,
+            commands::get_safe,
+            commands::connect_safe,
+            commands::cancel_safe,
             commands::get_trusted,
             commands::ask_for_trust,
             commands::open_link,

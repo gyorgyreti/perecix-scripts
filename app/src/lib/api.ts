@@ -223,6 +223,15 @@ export interface UpdateInfo {
   version: string;
 }
 
+/** How this app stands with Perecix Safe (crates/scripts-desk/src/reader.rs). */
+export interface SafeState {
+  state: 'missing' | 'old' | 'stopped' | 'off' | 'no-vault' | 'locked' | 'free' | 'expired' | 'connected' | 'declined' | 'cancelled' | 'error';
+  text?: string;
+  /** In milliseconds, 0: it does not end */
+  expires?: number;
+  reads?: { script: string | null; entry: string; fields: string[]; expires: number; last_used: number }[];
+}
+
 export const api = {
   info: () => invoke<Info>('get_info'),
   settings: (patch: Partial<Settings>) => invoke<void>('set_settings', { patch }),
@@ -273,6 +282,10 @@ export const api = {
   openEditor: (id: string) => invoke<void>('open_editor', { id }),
   openLink: (url: string) => invoke<void>('open_link', { url }),
   showSafe: () => invoke<void>('show_safe'),
+  safeState: () => invoke<SafeState>('get_safe'),
+  /** Until the user has answered in the Safe, or `safeCancel`. */
+  safeConnect: () => invoke<SafeState>('connect_safe'),
+  safeCancel: () => invoke<void>('cancel_safe'),
   /** Whether it may use other programs: only a Mac asks the user about that. */
   trusted: () => invoke<boolean>('get_trusted'),
   askForTrust: () => invoke<void>('ask_for_trust'),

@@ -57,6 +57,11 @@ impl Desk {
         Self { reader: Reader::new(safe), ..Self::default() }
     }
 
+    /// What reads from the Safe, for the settings page.
+    pub fn safe(&self) -> Reader {
+        self.reader.clone()
+    }
+
     pub fn act(&self, act: &Act, what: &str, m: &Value) -> Answer {
         win::com();
         let free = act.step.is_none();
@@ -116,7 +121,7 @@ impl Desk {
                 if act.identity().is_none() {
                     return Err(ActError::new("a script can read from the Safe only as the user has approved it: approve it first"));
                 }
-                let old = || ActError::new("Perecix Safe can't be read: it has to be 1.3.0 or newer, with Settings › Apps turned on");
+                let old = || ActError::new("Perecix Safe can't be read: it has to be 1.3.0 or newer, and connected in Perecix Scripts under Settings › Safe");
                 self.reader.read(act, entry, m["field"].as_str().unwrap_or("password"))?.map(Value::from).ok_or_else(old)
             }
             "clipboard.clear" => clip::clear().map(|()| Value::Null),

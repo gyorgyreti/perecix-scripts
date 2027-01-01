@@ -1,7 +1,7 @@
 """Scripts that read from Perecix Safe: the real app with the real Safe, each with an empty folder and made-up passwords, beside the
 user's own running ones. The Safe's own question window is answered here as the user would.
 
-cargo build -p george-safe --features drive,tauri/custom-protocol                                  (in perecix-safe, from 1.3.0)
+cargo build -p george-safe --features drive,tauri/custom-protocol                                  (in perecix-safe, from 1.4.0)
 cargo build -p scripts-mcp -p perecix-scripts --features perecix-scripts/drive,tauri/custom-protocol
 python app/test/safe.py target/debug/perecix-scripts <python 3.13> <george-safe> <folder of perecix-safe>
 """
@@ -64,7 +64,7 @@ def main():
         files.mkdir(parents=True), (tmp / "safe").mkdir()
         (files / "token.py").write_text(TOKEN.replace("PORT", str(web.server_port)).replace("FILE", str(go)), encoding="utf-8")
         (files / "other.py").write_text(OTHER, encoding="utf-8")
-        (tmp / "safe" / "settings.json").write_text(json.dumps({"version": 5, "language": "en", "apps_enabled": True, "autolock_minutes": 0, "lock_on_screen_lock": False}))
+        (tmp / "safe" / "settings.json").write_text(json.dumps({"version": 5, "language": "en", "apps_enabled": False, "autolock_minutes": 0, "lock_on_screen_lock": False}))
         (tmp / "caller.txt").write_text("scripts")
         at = rf"\\.\pipe\perecix-safe-apps-trial-{os.getpid()}" if drive.WINDOWS else str(tmp / "apps.sock")
         os.environ |= {"PERECIX_SAFE_APPS": at, "PERECIX_SAFE_CALLER": str(tmp / "caller.txt"), "PERECIX_SAFE_CHANNEL": at + "-ai"}
@@ -86,11 +86,39 @@ def main():
 
         try:
             safe.until("a page", lambda: safe.ask(windows=True).get("tab") and safe.js("tab", "!!document.querySelector('.tab')"))
-            safe.call("create_vault", password=vault.PASSWORD)
-            entry = safe.call("save_entry", input={"entry": {**vault.ENTRY, "title": "Sample token", "password": SECRET}})
             app.until("the page", lambda: app.js("!!document.querySelector('nav')"))
             app.js("window.wrong = [], 1")
             app.call("set_settings", patch={"language": "hu"})
+            app.go("settings/safe")
+            app.sees("A Perecix Safe-ben még nincs széf")
+            safe.call("create_vault", password=vault.PASSWORD)
+            app.sees("Nincs összekötve", "Ezzel az Alkalmazások kapcsolót is bekapcsolod")
+            app.click("Összekötés")
+            app.sees("Válaszolj a Safe ablakában")
+            shown("Connect this app: Perecix Scripts?"), press("Decline")
+            app.sees("A Safe-ben elutasítottad")
+            app.click("Összekötés")
+            shown("Connect this app: Perecix Scripts?")
+            app.click("Mégse")
+            app.sees("A Safe megkérdez")
+            safe.until("the question is gone", lambda: "Connect this app" not in page("document.body.innerText"), 20)
+            safe.call("lock")
+            app.click("Összekötés")
+            shown("This is waiting for you to unlock the vault")
+            safe.call("unlock", password=vault.PASSWORD)
+            shown("Connect this app: Perecix Scripts?"), press("Connect")
+            app.sees("Össze van kötve a Perecix Safe-fel", "Nem jár le", "A scriptek még semmit nem olvashatnak.")
+            safe.call("lock")
+            app.sees("A Perecix Safe zárva van")
+            safe.call("unlock", password=vault.PASSWORD)
+            app.sees("Össze van kötve a Perecix Safe-fel")
+            safe.call("apps_revoke", key=safe.call("apps_list")["apps"][0]["key"])
+            app.sees("Nincs összekötve")
+            app.click("Összekötés")
+            shown("Connect this app: Perecix Scripts?"), press("Connect")
+            app.sees("Össze van kötve a Perecix Safe-fel")
+            check("the app is connected from its own settings, which follow what happens in the Safe")
+            entry = safe.call("save_entry", input={"entry": {**vault.ENTRY, "title": "Sample token", "password": SECRET}})
             for id_ in ("token", "other"):
                 app.go(f"review/{id_}")
                 app.sees("Mit használna", "Jelszó ebből a bejegyzésből")
@@ -99,12 +127,13 @@ def main():
 
             one = start("token")
             waits(one, "safe-allow")
-            shown("Connect this app: Perecix Scripts?"), press("Connect")
             shown("Token: may it read from the vault?"), press("Allow")
             app.until("the first step is done", lambda: event(run(one), "step-done"))
             assert Web.seen == [("/first", f"Bearer {SECRET}")], Web.seen
             check("the script waits until the user allows it in the Safe, then the token goes with the request")
 
+            app.go("settings/safe")
+            app.sees("Mit olvashatnak a scriptek?", "Token → Sample token", "jelszó · Lejár: ")
             safe.call("lock")
             go.write_text("")
             r = over(one)
@@ -155,11 +184,14 @@ def main():
             app.call("stop_run", id=four)
             check("another script is asked about apart")
 
+
             safe.call("set_settings", settings={**safe.call("get_settings"), "apps_enabled": False})
             time.sleep(1)
             five = start("other")
             app.until("it has failed", lambda: "1.3.0 or newer" in json.dumps(run(five)["steps"]))
             app.call("stop_run", id=five)
+            app.go("settings/safe")
+            app.sees("Nincs összekötve", "Ezzel az Alkalmazások kapcsolót is bekapcsolod")
             check("it says so if the Safe is too old or this is turned off in it")
             for a in (app, safe):
                 a.p.stdin.close()

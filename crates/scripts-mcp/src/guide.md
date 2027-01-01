@@ -70,7 +70,7 @@ result(summary=summary.text)
 - `.type("…")` and `.paste()` read the field back, and it is an error if the text is not in it. `check=False` is for a field that
   turns it into something else. A password can't be read back: at most it is seen that the field is not empty.
 - `safe.get("<entry>", "password")` (or `"username"`, `"code"`, or the name of the entry's own field) gives the value to the
-  script. It needs Perecix Safe 1.3.0 with Settings › Apps turned on, and the user allows it there for this script and entry; if
+  script. It needs Perecix Safe 1.3.0 connected by the user in this app under Settings › Safe, and the user allows it there for this script and entry; if
   the script changes, they are asked again. Use it only where `http(auth=…)` and `safe.copy` can't do it, never put the value into a
   command line, a file or an address, and don't change its form: the app takes it out of the log, the results and the errors only
   as it is, or in its usual writings (JSON, base64, in a web address).

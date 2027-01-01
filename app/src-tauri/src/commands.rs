@@ -408,6 +408,24 @@ pub fn open_folder(st: S) {
     open(&st.engine.library.folder().to_string_lossy());
 }
 
+/// How this app stands with Perecix Safe.
+#[tauri::command(async)]
+pub fn get_safe(st: S) -> Value {
+    st.safe.state()
+}
+
+/// The user decides about it in the Safe; this waits for that.
+#[tauri::command]
+pub async fn connect_safe(app: AppHandle) -> Result<Value, String> {
+    let safe = app.state::<AppState>().safe.clone();
+    tauri::async_runtime::spawn_blocking(move || safe.connect()).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn cancel_safe(st: S) {
+    st.safe.cancel();
+}
+
 /// The Safe's window, for the user to unlock it.
 #[tauri::command(async)]
 pub fn show_safe() {

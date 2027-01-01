@@ -23,6 +23,7 @@ mod text;
 mod web;
 
 pub use desk::Desk;
+pub use reader::Reader;
 #[cfg(target_os = "macos")]
 pub use mac::{ax::ask as ask_for_trust, prepare, stay_awake};
 #[cfg(windows)]

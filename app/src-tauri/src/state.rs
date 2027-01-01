@@ -31,6 +31,8 @@ pub struct AppState {
     pub ais: Mutex<Vec<String>>,
     pub python: Mutex<PythonState>,
     pub sync: Sync,
+    /// What reads from Perecix Safe.
+    pub safe: scripts_desk::Reader,
     pub home: PathBuf,
     /// On Windows only administrators can write it, on a Mac only the user can open it.
     pub own: PathBuf,

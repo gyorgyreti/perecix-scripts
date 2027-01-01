@@ -36,8 +36,8 @@ Ez áll egy script és a baj között:
 - **AI soha nem hagyhat jóvá semmit.** Javasolhat scriptet, elindíthatja azt, amelyiknél megengedted, és elvégezheti a maga
   lépését. Új AI-program csak akkor kapcsolódhat, ha beengedted.
 - **A jelszavak a Perecix Safe-ben maradnak.** A script a Safe másolás gombját nyomja meg, és beilleszt, utána a jelszó
-  törlődik a vágólapról. Vagy kiolvassa azt, amit a Safe-ben engedélyeztél neki (a Safe 1.3.0-tól, Beállítások ›
-  Alkalmazások), bejegyzésenként, és csak a jóváhagyott tartalmával. Az app ilyenkor kiveszi a jelszót a naplóból, az
+  törlődik a vágólapról. Vagy kiolvassa azt, amit a Safe-ben engedélyeztél neki (a Safe 1.3.0-tól, összekötés: Beállítások ›
+  Safe), bejegyzésenként, és csak a jóváhagyott tartalmával. Az app ilyenkor kiveszi a jelszót a naplóból, az
   eredményből és a hibákból, így AI sem kapja meg. Ha egy script szándékosan átalakítja vagy elküldi, azt ez nem veszi
   észre, ezért nézd meg, mit csinál vele.
 - Ha a Safe futás közben zárva van, a script megvár. Csak azt használhatja tovább, amit ugyanabban a futásban már kiolvasott,
